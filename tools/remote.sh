@@ -2,6 +2,7 @@
 # Builds, tests and renders on the Mac Studio; run it from the MacBook.
 #   tools/remote.sh sync
 #   tools/remote.sh build [target...]
+#   tools/remote.sh web-build
 #   tools/remote.sh test <target> [args...]
 #   tools/remote.sh shot <target> <local.png> [preview args...]
 #   tools/remote.sh exec <target> [args...]
@@ -14,7 +15,7 @@ lock="/tmp/lithophone-remote.lock"
 
 usage()
 {
-    sed -n '2,7p' "$root/tools/remote.sh" | cut -c3-
+    sed -n '2,8p' "$root/tools/remote.sh" | cut -c3-
     exit 2
 }
 
@@ -62,6 +63,10 @@ case "$command" in
         ;;
     build)
         build "$@"
+        ;;
+    web-build)
+        sync_sources
+        on_studio "tools/studio-build.sh --web Lithophone && ls -l build-web/bin/*.html build-web/bin/*.js \$(ls build-web/bin/*.wasm 2> /dev/null) | awk '{ printf \"%10.2f MB  %s\\n\", \$5 / 1048576, \$NF }'"
         ;;
     test)
         [[ $# -ge 1 ]] || usage

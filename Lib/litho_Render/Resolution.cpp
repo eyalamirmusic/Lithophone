@@ -58,7 +58,7 @@ Quality qualityForDevice(std::string_view name)
 
 int defaultDrawableHeight(Quality quality)
 {
-    return quality == Quality::Low ? 1080 : 1440;
+    return tracesReflections(quality) ? 1440 : 1080;
 }
 
 float drawableScale(float viewHeight, int tallest)
@@ -73,7 +73,8 @@ float startingSceneScale(Quality quality, int drawableHeight)
 {
     auto lines = quality == Quality::High     ? 1080.f
                  : quality == Quality::Medium ? 1008.f
-                                              : 900.f;
+                 : quality == Quality::Low    ? 900.f
+                                              : 720.f;
 
     if (drawableHeight <= 0)
         return 1.f;

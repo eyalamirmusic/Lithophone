@@ -21,10 +21,37 @@ Quat yawed(float yaw)
     return Quat::fromAxisAngle({0.f, 1.f, 0.f}, yaw);
 }
 
-// The place stays the same whatever the melody.
-Model makeGround(PhysicsSetup& setup)
+// How much of the content a quality can afford.
+struct Budget
 {
-    auto world = World::build({});
+    float plantDensity;
+    float groundDetail = 1.f;
+    int pipTextureSize = Character::Settings {}.textureSize;
+};
+
+Budget budgetFor(Render::Quality quality)
+{
+    switch (quality)
+    {
+        case Render::Quality::Web:
+            return {.plantDensity = 0.5f,
+                    .groundDetail = 0.5f,
+                    .pipTextureSize = 512};
+        case Render::Quality::Low:
+            return {.plantDensity = 0.55f};
+        case Render::Quality::Medium:
+            return {.plantDensity = 0.8f};
+        case Render::Quality::High:
+            break;
+    }
+
+    return {.plantDensity = 1.f};
+}
+
+// The place stays the same whatever the melody.
+Model makeGround(float detail, PhysicsSetup& setup)
+{
+    auto world = World::build({.detail = detail});
     auto index = 0;
 
     for (auto& boulder: world.boulders)
@@ -99,9 +126,9 @@ Model makeInstruments(PhysicsSetup& setup,
     return std::move(content.model);
 }
 
-Model makePip()
+Model makePip(int textureSize)
 {
-    return Character::build(Character::Settings {}).model;
+    return Character::build({.textureSize = textureSize}).model;
 }
 
 // The trunk alone: the limbs are out of Pip's reach.
@@ -141,13 +168,11 @@ Model makePlants(float density, PhysicsSetup& setup)
 
 Level::Level(Render::Quality quality, std::optional<float> plantDensity)
 {
-    assembled.add(makeGround(setup));
+    auto budget = budgetFor(quality);
+    assembled.add(makeGround(budget.groundDetail, setup));
     assembled.add(makeInstruments(setup, marks, obstacles));
-    assembled.add(makePip());
-    auto density = quality == Render::Quality::High     ? 1.f
-                   : quality == Render::Quality::Medium ? 0.8f
-                                                        : 0.55f;
-    assembled.add(makePlants(plantDensity.value_or(density), setup));
+    assembled.add(makePip(budget.pipTextureSize));
+    assembled.add(makePlants(plantDensity.value_or(budget.plantDensity), setup));
     assembled.upload();
 }
 } // namespace Litho

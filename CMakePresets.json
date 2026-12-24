@@ -1,0 +1,26 @@
+{
+    "version": 6,
+    "configurePresets": [
+        {
+            "name": "web",
+            "displayName": "Web (Emscripten, WebGPU), Release",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build-web",
+            "toolchainFile": "${sourceDir}/CMake/WebToolchain.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "EACP_UNITY_BUILD": "OFF",
+                "MAKEASOUND_INSTALL_PLUGINS": "OFF",
+                "LITHOPHONE_BUILD_TESTS": "OFF",
+                "LITHOPHONE_BUILD_PREVIEWS": "OFF"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "web",
+            "configurePreset": "web",
+            "targets": ["Lithophone"]
+        }
+    ]
+}

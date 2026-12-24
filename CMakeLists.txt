@@ -16,6 +16,14 @@ endif ()
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/CMake")
 
 option(LITHOPHONE_LTO "Link-time optimisation in Release; links take much longer" OFF)
+option(LITHOPHONE_BUILD_TESTS "Build the test suites" ON)
+option(LITHOPHONE_BUILD_PREVIEWS "Build the modules' preview programs" ON)
+
+# eacp sets these for its own subtree only; every object in a web link needs them.
+if (EMSCRIPTEN)
+    add_compile_options(-fwasm-exceptions -matomics -mbulk-memory)
+    add_link_options(-fwasm-exceptions)
+endif ()
 
 # eacp turns LTO on per target; empty flags make that a no-op.
 macro(litho_apply_lto_choice)
@@ -32,7 +40,10 @@ litho_apply_lto_choice()
 find_package(eacp REQUIRED)
 find_package(MakeASound REQUIRED)
 find_package(EACPModels REQUIRED)
-find_package(NanoTest REQUIRED)
+
+if (LITHOPHONE_BUILD_TESTS)
+    find_package(NanoTest REQUIRED)
+endif ()
 
 eacp_default_setup()
 litho_apply_lto_choice()
@@ -44,5 +55,7 @@ include(LithoTargets)
 add_subdirectory(Lib)
 add_subdirectory(Apps)
 
-enable_testing()
-add_subdirectory(Tests)
+if (LITHOPHONE_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(Tests)
+endif ()

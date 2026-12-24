@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Make a sound, wake the sun.">
+<title>Lithophone</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #05070d;
+    color: #c9d3e6;
+    font: 300 17px/1.6 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+  }
+  #canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    outline: none;
+  }
+  #cover {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    background: radial-gradient(circle at 50% 120%, #1a2440, #05070d 65%);
+    transition: opacity 1.2s;
+  }
+  #cover.gone {
+    opacity: 0;
+    pointer-events: none;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(28px, 6vw, 60px);
+    font-weight: 200;
+    letter-spacing: 0.4em;
+    text-indent: 0.4em;
+  }
+  #status {
+    margin: 0;
+    letter-spacing: 0.08em;
+    white-space: pre-line;
+  }
+  /* Opacity alone, so that it runs on while the page's thread is busy. */
+  #cover.busy #status {
+    animation: breathe 2.4s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    50% { opacity: 0.35; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="canvas"></canvas></div>
+<div id="cover" class="busy">
+  <h1>LITHOPHONE</h1>
+  <p id="status">loading&hellip;</p>
+</div>
+<script>
+(async () =>
+{
+    const stage = document.getElementById('stage');
+    const canvas = document.getElementById('canvas');
+    const cover = document.getElementById('cover');
+    const status = document.getElementById('status');
+
+    const show = (text, isBusy) =>
+    {
+        status.textContent = text;
+        cover.classList.toggle('busy', isBusy);
+        cover.classList.remove('gone');
+    };
+
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+
+    if (!adapter)
+        return show('This game needs WebGPU, which this browser does not provide.\n'
+                    + 'Try a recent desktop Chrome, Edge or Safari.', false);
+
+    // eacp adds a canvas for the game's view beside the page's once the world is
+    // built, and draws in animation frames: by the second, a picture is up.
+    new MutationObserver((_, observer) =>
+    {
+        if (!stage.querySelector('canvas[id*="-view-"]'))
+            return;
+
+        observer.disconnect();
+        requestAnimationFrame(() => requestAnimationFrame(() =>
+            cover.classList.add('gone')));
+    }).observe(stage, {childList: true, subtree: true});
+
+    globalThis.Module = {
+        canvas,
+
+        // The command line: ?arg=--autoplay&arg=--mute
+        arguments: new URLSearchParams(location.search).getAll('arg'),
+        onRuntimeInitialized: () => show('building the world\u2026', true),
+        print: text => console.log(text),
+        printErr: text => console.error(text),
+        onExit: () => show('Reload the page to play again.', false),
+        onAbort: reason => show(`The game stopped: ${reason}`, false),
+    };
+
+    const script = document.createElement('script');
+    script.src = 'Lithophone.js';
+    script.onerror = () => show('Lithophone.js could not be loaded.', false);
+    document.body.appendChild(script);
+})();
+</script>
+</body>
+</html>

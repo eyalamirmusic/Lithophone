@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "Platform.h"
 
 #include <EACPModelsRender/Capture/Still.h>
 
@@ -33,7 +34,7 @@ int capture(const Options& options, EACPModels::Render::StillSettings still)
 
 int main(int argc, char** argv)
 {
-    auto options = Options {};
+    auto options = Litho::Platform::defaultOptions();
     auto cli = eacp::Args::Parser {"Lithophone", "Make a sound, wake the sun."};
     cli.option("--out", options.out, "write one frame to this PNG and exit");
     cli.option("--at", options.at, "simulated seconds at which --out captures");
@@ -41,7 +42,7 @@ int main(int argc, char** argv)
     cli.flag("--autoplay", options.autoplay, "let the bot play");
     cli.option("--seed", options.seed, "picks the melody");
     auto quality = std::optional<Litho::Render::Quality> {};
-    cli.option("--quality", quality, "low, medium or high; the device's by default");
+    cli.option("--quality", quality, "web, low, medium or high; the device's by default");
     cli.option("--render-height",
                options.renderHeight,
                "the window's tallest drawable in pixels, 0 for no limit");
@@ -88,8 +89,7 @@ int main(int argc, char** argv)
     if (auto code = cli.exitCodeFor(cli.parse(argc, argv)))
         return *code;
 
-    options.quality = quality.value_or(Litho::Render::qualityForDevice(
-        eacp::GPU::Device::shared().name()));
+    options.quality = quality ? *quality : Litho::Platform::deviceQuality();
 
     auto still = EACPModels::Render::withSize({}, options.size);
 

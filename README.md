@@ -64,11 +64,11 @@ the game starts in full screen, with sound.
 
 **Quality and resolution**
 
-- `--quality low|medium|high`: chosen from the GPU's name by default. Medium adds
+- `--quality web|low|medium|high`: chosen from the GPU's name by default. Medium adds
   ray-traced reflections, high also ray-traced ambient occlusion, where the device
-  affords them.
+  affords them. Web, the lightest, is what a browser gets.
 - `--render-height N`: the tallest drawable of a window in pixels, 0 for no limit. The
-  default is 1080 on low, 1440 otherwise.
+  default is 1080 on web and low, 1440 otherwise.
 - `--render-scale S`: holds the scene at this share of the drawable's sides, 0.25 to 1.
 - `--no-dynamic-resolution`: stops the scene's scale from following the GPU time.
 

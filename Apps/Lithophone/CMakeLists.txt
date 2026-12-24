@@ -1,15 +1,13 @@
 file(GLOB_RECURSE sources CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.h")
+litho_keep_own_platform(sources)
 
 eacp_add_app(Lithophone ${sources}
         BUNDLE_ID com.eyalamir.lithophone
         DISPLAY_NAME "Lithophone"
         ICON Resources/AppIcon.png
         DESCRIPTION "Make a sound, wake the sun.")
-
-eacp_add_plist_entries(Lithophone
-        LSApplicationCategoryType public.app-category.games)
 
 target_include_directories(Lithophone PRIVATE Source)
 
@@ -32,7 +30,39 @@ target_link_libraries(Lithophone PRIVATE
         litho_Particles
         eacp-graphics)
 
-set_target_properties(Lithophone PROPERTIES MACOSX_BUNDLE TRUE)
+if (APPLE)
+    eacp_add_plist_entries(Lithophone
+            LSApplicationCategoryType public.app-category.games)
+    set_target_properties(Lithophone PROPERTIES MACOSX_BUNDLE TRUE)
+endif ()
+
+# The generated textures and meshes are hundreds of megabytes while they are
+# being made; past 2 GB a page has to be told. eacp lets the memory grow.
+# index.html is the game's own page, full window; eacp's Lithophone.html beside
+# it also shows what the program prints.
+if (EMSCRIPTEN)
+    target_link_options(Lithophone PRIVATE
+            -sSTACK_SIZE=8MB
+            -sINITIAL_MEMORY=256MB
+            -sMAXIMUM_MEMORY=4GB)
+
+    set(web_page "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/index.html")
+
+    add_custom_command(OUTPUT "${web_page}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/Web/index.html" "${web_page}"
+            DEPENDS Web/index.html
+            VERBATIM)
+    add_custom_target(LithophoneWebPage DEPENDS "${web_page}")
+    add_dependencies(Lithophone LithophoneWebPage)
+endif ()
 
 eacp_set_gui_subsystem(Lithophone)
 set_default_target_setting(Lithophone)
+
+# As in litho_add_module, and after the defaults, whose -Wextra turns it on.
+if (EMSCRIPTEN)
+    target_compile_options(Lithophone PRIVATE
+            -Wno-missing-designated-field-initializers
+            -Wno-c++23-extensions)
+endif ()

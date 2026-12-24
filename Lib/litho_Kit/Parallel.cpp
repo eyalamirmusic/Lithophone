@@ -59,10 +59,11 @@ void parallelRanges(int count,
     if (count <= 0)
         return;
 
-    auto threads = eacp::Threads::ThreadPool::defaultThreadCount();
+    // None at all where the platform has no threads, as in a browser's page.
+    auto threads = std::max(eacp::Threads::ThreadPool::defaultThreadCount(), 1);
     auto step = std::max({count / (threads * 4), minimumRange, 1});
 
-    if (threads <= 1 || step >= count)
+    if (threads == 1 || step >= count)
     {
         body(0, count);
         return;

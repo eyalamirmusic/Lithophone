@@ -66,13 +66,13 @@ void GameRenderer::setQuality(Quality qualityToUse)
     tier.softLightingScale = 0.5f;
     tier.fewerPassesOnCoarserGrids = true;
 
-    auto traces = quality != Quality::Low
+    auto traces = tracesReflections(quality)
                   && EACPModels::Render::rayTracingIsAffordable(device);
     frameOptions.rtReflections = traces;
     frameOptions.rtAo = traces && tier.occlusion && quality == Quality::High;
     frameOptions.waterSurface.causticsQuality =
-        quality == Quality::Low ? Blocks::RippleQuality::Low
-                                : Blocks::RippleQuality::Medium;
+        tracesReflections(quality) ? Blocks::RippleQuality::Medium
+                                   : Blocks::RippleQuality::Low;
     frameOptions.rtShadows = false;
     frameOptions.rtGlobalIllumination = false;
 }
@@ -102,7 +102,10 @@ void GameRenderer::configureWater(const Vec2& centre, float radius, float level)
     water.level = level;
 
     auto settings = Blocks::makeRippleSettings(
-        water.origin, water.size, Blocks::RippleQuality::High);
+        water.origin,
+        water.size,
+        quality == Quality::Web ? Blocks::RippleQuality::Medium
+                                : Blocks::RippleQuality::High);
     ripples.setSettings(settings);
 }
 
