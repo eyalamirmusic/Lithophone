@@ -27,9 +27,17 @@ public:
     // answering each with a beep.
     void keyDown(const eacp::Graphics::KeyEvent&) override {}
 
+    void touchBegan(const eacp::Graphics::TouchEvent& event) override;
+    void touchMoved(const eacp::Graphics::TouchEvent& event) override;
+    void touchEnded(const eacp::Graphics::TouchEvent& event) override;
+
     // Once a frame, before its steps.
     std::function<Controls(float seconds)> readControls = [](float)
     { return Controls {}; };
+
+    // Every phase of every finger.
+    std::function<void(const eacp::Graphics::TouchEvent&)> onTouch =
+        [](const auto&) {};
 
     // It grows with every frame, so only where it will be printed.
     bool keepsTiming = false;

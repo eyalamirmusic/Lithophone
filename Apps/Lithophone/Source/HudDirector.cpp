@@ -51,6 +51,27 @@ bool isFirstAnswer(const Progress& progress)
 {
     return progress.phase == Phase::Responding && progress.round == 0;
 }
+
+HUD::TouchButton touchButton(const Touch::ButtonVisual& button)
+{
+    return {.centre = {button.center.x, button.center.y},
+            .radius = button.radius,
+            .held = button.held,
+            .visible = button.visible};
+}
+
+HUD::TouchControls touchControls(const Touch::Visuals& visuals)
+{
+    const auto& stick = visuals.stick;
+
+    return {.stick = {.centre = {stick.base.x, stick.base.y},
+                      .knob = {stick.knob.x, stick.knob.y},
+                      .radius = stick.visible ? stick.radius : 0.f,
+                      .active = stick.active},
+            .jump = touchButton(visuals.jump),
+            .strike = touchButton(visuals.strike),
+            .restart = touchButton(visuals.restart)};
+}
 } // namespace
 
 void HudDirector::step(const Snapshot& now, float dt)
@@ -103,6 +124,9 @@ HUD::State HudDirector::stateFor(const Snapshot& now) const
     state.letterbox = isCinematic(progress.phase) ? 1.f : 0.f;
     state.daylight = now.dawn;
     state.usingGamepad = now.usingGamepad;
+    state.usingTouch = now.usingTouch;
+    state.touch = touchControls(now.touch);
+    state.safeInsets = now.safeInsets;
     state.showControls = isFirstAnswer(progress) && hintSeconds < hintsShownFor;
     state.time = clock;
     return state;

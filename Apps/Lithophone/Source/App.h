@@ -25,6 +25,9 @@ public:
 
     bool isOnTitle() const { return now.progress.phase == Game::Phase::Title; }
 
+    // Which on-screen controls work now.
+    Touch::Mode touchMode() const;
+
 private:
     void observe();
 

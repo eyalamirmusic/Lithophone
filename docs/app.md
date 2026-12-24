@@ -16,6 +16,7 @@ and parsed in `Main.cpp`.
 | `Step.h` | The step: 120 per second |
 | `GameState.h` | Plain data the parts exchange: `Controls`, `PipState`, `PlayerEvents`, `Progress`, `SoundLevels`, `LookState`, `Snapshot` |
 | `Controls` | Keyboard, mouse and gamepads to `Controls` |
+| `TouchReader` | Adapts `litho_Touch`: fingers to `Controls`, and whether the on-screen controls show |
 | `Autoplay`, `AutoplayDetours` | The bot, and its extra errands for `--detours` |
 | `Level` | Builds the content modules' models into one scene; collects colliders, landmarks and camera obstacles |
 | `PhysicsSetup.h`, `PhysicsGround` | What physics needs to know of the level; the sampled height field |
@@ -46,6 +47,17 @@ and parsed in `Main.cpp`.
    - `App::observe` collects the `Snapshot`;
    - `Presentation::step`: glows, water, camera, effects, HUD;
    - `Sound::step`: due chimes and impacts. Offline it also renders the step's samples.
+
+Touch: `GameView` takes touch events, so eacp sends no mouse events for fingers, and
+`GameWindow::readControls` adds them through `TouchReader`.
+
+- `usingTouch` starts as `primaryPointerIsTouch()`. A touch sets it; any use of keyboard,
+  mouse or gamepad clears it. It decides only what the HUD shows and whether the pointer
+  may be locked: hidden controls still answer the next touch.
+- The replay button is there for all of free play, not just under the end card.
+- A cancelled touch lets go of every finger and presses nothing. In a browser, eacp
+  cancels them when the page is hidden or loses focus.
+- Fingers never ask for the pointer lock: `MouseLock` gets the controls without them.
 
 `GameView::render`, once per drawn frame: `Sound::update` follows device changes, then
 `Presentation::render` interpolates between the last two steps:
@@ -112,6 +124,12 @@ Both commands build first and use headless Chrome on the build box, with no soun
     # The same from a host that sends no isolation headers, as GitHub Pages
     tools/remote.sh web-page web 10 1600x900 --no-isolation -- --autoplay --mute
 
+    # A phone: tap to start at 8 s, then push the stick with finger 1 and lift it
+    tools/remote.sh web-page phone 9,14 844x390 --phone 8:down:1:400,200 8.1:up:1 \
+        12:down:1:120,280 12.1:move:1:120,220 13.9:up:1 -- --log --mute
+
+- `--phone` emulates touch at 3 pixels to a point. A step is `seconds:action`, in seconds
+  since the load; the actions are listed at the top of `tools/web-page.mjs`.
 - The app is built with eacp's `THREADS`, so MakeASound plays through an AudioWorklet,
   off the page's thread. A browser allows threads only in a cross-origin isolated page:
   over https or on localhost, with `Cross-Origin-Opener-Policy: same-origin` and

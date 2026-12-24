@@ -1,6 +1,7 @@
 #pragma once
 
 #include <eacp/Core/Maths/Maths.h>
+#include <eacp/GPU/GPU.h>
 
 #include <vector>
 
@@ -23,6 +24,34 @@ enum class Prompt
     RoundComplete,
     Finale,
     FreePlay
+};
+
+// The on-screen controls, in points of the view: the HUD's own scale does not
+// apply to them.
+struct TouchStick
+{
+    eacp::Graphics::Point centre;
+    eacp::Graphics::Point knob;
+
+    // Of the whole stick; 0 draws nothing.
+    float radius = 0.f;
+    bool active = false;
+};
+
+struct TouchButton
+{
+    eacp::Graphics::Point centre;
+    float radius = 0.f;
+    bool held = false;
+    bool visible = false;
+};
+
+struct TouchControls
+{
+    TouchStick stick;
+    TouchButton jump;
+    TouchButton strike;
+    TouchButton restart;
 };
 
 // Everything the overlay shows, filled by the app every frame.
@@ -56,6 +85,14 @@ struct State
     float daylight = 0.f;
 
     bool usingGamepad = false;
+
+    // Draws `touch` and words everything for it; wins over usingGamepad.
+    bool usingTouch = false;
+    TouchControls touch;
+
+    // What notches and system bars take from each edge, in points of the view.
+    eacp::Graphics::Insets safeInsets;
+
     bool showControls = false;
 
     // Seconds; drives the idle pulses only.

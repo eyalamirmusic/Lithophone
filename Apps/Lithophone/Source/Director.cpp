@@ -62,6 +62,7 @@ Director::Director(const Options& options,
     , session(settingsFor(options))
     , forcedDawn(options.dawn)
     , logs(options.log)
+    , logsPlay(options.log && !options.autoplay)
 {
     sound.setDawn(dawn());
     sound.setLayer(0);
@@ -123,10 +124,12 @@ void Director::step(const Controls& controls,
         relay(event);
 
     easeDawn();
+    logPlay(controls, pip);
 }
 
 void Director::relay(const PipState& pip, const PlayerEvents& events)
 {
+    jumps += events.jumped ? 1 : 0;
     swings += events.swingBegan ? 1 : 0;
     hits += events.strike ? 1 : 0;
 
@@ -248,6 +251,24 @@ void Director::logStrike(int stone)
         strikesLogged = "  after stones";
 
     strikesLogged += eacp::Strings::format(" {} ({:.2f})", stone, seconds);
+}
+
+// Twice a second.
+void Director::logPlay(const Controls& controls, const PipState& pip)
+{
+    if (!logsPlay || session.phase() == Phase::Title || --stepsUntilPlayLogged > 0)
+        return;
+
+    stepsUntilPlayLogged = stepsPerSecond / 2;
+    eacp::Console::print(eacp::Strings::format(
+        "{:8.2f} s  pip {:.2f} {:.2f}  camera {:.2f}  jumps {} swings {}  {}",
+        seconds,
+        pip.position.x,
+        pip.position.z,
+        shown.cameraYaw(),
+        jumps,
+        swings,
+        controls.usingTouch ? "touch" : "no touch"));
 }
 
 void Director::easeDawn()

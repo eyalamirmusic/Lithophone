@@ -29,6 +29,7 @@ private:
     void relay(const Game::Event& event);
     void enter(Game::Phase phase);
     void logStrike(int stone);
+    void logPlay(const Controls& controls, const PipState& pip);
     void easeDawn();
 
     Sound& sound;
@@ -37,10 +38,15 @@ private:
     std::optional<float> forcedDawn;
     bool logs = false;
 
+    // Not for the bot, whose log is the phases alone.
+    bool logsPlay = false;
+    int stepsUntilPlayLogged = 0;
+
     // Since the last line printed.
     std::string strikesLogged;
 
     // Since the start.
+    int jumps = 0;
     int swings = 0;
     int hits = 0;
 

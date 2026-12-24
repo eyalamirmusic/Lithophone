@@ -11,13 +11,21 @@
     height: 100%;
     overflow: hidden;
     overscroll-behavior: none;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
     background: #05070d;
     color: #c9d3e6;
     font: 300 17px/1.6 "Avenir Next", "Segoe UI", system-ui, sans-serif;
   }
+  /* dvh: what a phone's browser bars leave, as they come and go. */
   #stage {
     position: fixed;
-    inset: 0;
+    inset: 0 0 auto;
+    height: 100vh;
+    height: 100dvh;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   #canvas {
     position: absolute;
@@ -86,6 +94,9 @@
         cover.classList.remove('gone');
     };
 
+    // Safari's pinch, which does not always heed touch-action.
+    document.addEventListener('gesturestart', event => event.preventDefault());
+
     // The history entry's state outlives a reload: it says that this page is one.
     const hasReloaded = history.state === 'isolating';
     history.replaceState(null, '');
@@ -107,7 +118,9 @@
 
     if (!adapter)
         return show('This game needs WebGPU, which this browser does not provide.\n'
-                    + 'Try a recent desktop Chrome, Edge or Safari.', false);
+                    + 'On a computer, try a recent Chrome, Edge or Safari.\n'
+                    + 'On a phone or tablet, Safari on iOS 26 or Chrome on Android 12, '
+                    + 'or later.', false);
 
     // Threads need a cross-origin isolated page. Where the host does not send
     // the headers for it, a service worker adds them from the next load on.

@@ -4,7 +4,7 @@
 #   tools/remote.sh build [target...]
 #   tools/remote.sh web-build
 #   tools/remote.sh web-run [launcher options...] [-- game args...]
-#   tools/remote.sh web-page <shot name> <seconds,seconds...> [WxH [--profile | --no-webgpu | --no-isolation] [-- game args...]]
+#   tools/remote.sh web-page <shot name> <seconds,seconds...> [WxH [--profile | --no-webgpu | --no-isolation | --phone [touches...]] [-- game args...]]
 #   tools/remote.sh test <target> [args...]
 #   tools/remote.sh shot <target> <local.png> [preview args...]
 #   tools/remote.sh exec <target> [args...]

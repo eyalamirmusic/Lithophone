@@ -3,6 +3,7 @@
 #include "Controls.h"
 #include "GameView.h"
 #include "MouseLock.h"
+#include "TouchReader.h"
 
 #include <eacp/Core/Threads/Timer.h>
 #include <eacp/Graphics/Graphics.h>
@@ -27,6 +28,7 @@ private:
     // Destroyed last to first: the input before the window it listens to, the
     // window before the view it shows.
     App app;
+    TouchReader touch;
     GameView view;
     eacp::Graphics::Window window;
     ControlsReader controls;

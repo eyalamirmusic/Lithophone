@@ -17,6 +17,7 @@ target_include_directories(Lithophone PRIVATE Source)
 target_link_libraries(Lithophone PRIVATE
         litho_Core
         litho_Game
+        litho_Touch
         litho_Anim
         litho_Character
         litho_World

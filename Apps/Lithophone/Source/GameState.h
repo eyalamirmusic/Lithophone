@@ -5,6 +5,9 @@
 #include <litho_Core/Maths.h>
 #include <litho_Core/Terrain.h>
 #include <litho_Game/Session.h>
+#include <litho_Touch/TouchControls.h>
+
+#include <eacp/Graphics/Graphics.h>
 
 #include <array>
 #include <cstdint>
@@ -31,6 +34,13 @@ struct Controls
     bool toggleFullscreen = false;
 
     bool usingGamepad = false;
+
+    // Wins over usingGamepad, and is what shows the on-screen controls.
+    bool usingTouch = false;
+    Touch::Visuals touch;
+
+    // What notches and system bars cover of the view, in points.
+    eacp::Graphics::Insets safeInsets;
 };
 
 struct Pose
@@ -231,7 +241,10 @@ struct Snapshot
     float dawn = 0.f;
     SoundLevels sound;
 
-    // Which control hints to show.
+    // Which control hints to show, and the on-screen controls.
     bool usingGamepad = false;
+    bool usingTouch = false;
+    Touch::Visuals touch;
+    eacp::Graphics::Insets safeInsets;
 };
 } // namespace Litho

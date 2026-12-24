@@ -17,7 +17,9 @@ std::string wordsFor(const State& state)
         case Prompt::None:
             return {};
         case Prompt::PressToStart:
-            return state.usingGamepad ? "press start" : "press any key";
+            return state.usingTouch     ? "tap to begin"
+                   : state.usingGamepad ? "press start"
+                                        : "press any key";
         case Prompt::Listen:
             return "listen";
         case Prompt::YourTurn:
@@ -46,7 +48,37 @@ int roundsDone(const State& state)
 
 constexpr Color markColours[] = {
     {0.98f, 0.52f, 0.50f}, {1.f, 0.67f, 0.38f}, {1.f, 0.85f, 0.46f}};
+
+constexpr auto wordsAboveFoot = 112.f;
+constexpr auto notesUnderWords = 63.f;
 } // namespace
+
+PhrasePlace placePhrase(Canvas& canvas)
+{
+    auto style = legible(canvas, promptStyle, 16.f);
+    auto place = PhrasePlace {.growth = style.size / promptStyle.size};
+    place.wordsHeight =
+        canvas.safe.bottom + canvas.units(wordsAboveFoot) * place.growth;
+
+    // As wide as the longest prompt, so that the place is the same for all.
+    place.halfWidth = 0.5f
+                      * std::min(canvas.measure("the stones are yours", style),
+                                 canvas.roomAcross());
+
+    auto under = canvas.units(notesUnderWords) * place.growth;
+    auto height = under + canvas.units(style.size);
+    auto foot = canvas.size.y - place.wordsHeight + under;
+
+    if (canvas.touch)
+        place.lift =
+            foot
+            - baselineClearOf(
+                canvas.controls, {canvas.middle(), foot}, place.halfWidth, height);
+
+    place.wordsHeight += place.lift;
+    place.top = foot - place.lift - height;
+    return place;
+}
 
 void PromptLine::update(const State& state, float dt)
 {
@@ -81,17 +113,31 @@ void PromptLine::drawShade(Canvas& canvas)
     auto shaded = easeInOut(shading.entered(0.f, 0.8f))
                   * (1.f - easeInOut(shading.left(0.f, 0.8f)));
 
+    auto place = placePhrase(canvas);
+    auto height = canvas.size.y - canvas.bottom()
+                  + canvas.units(290.f) * place.growth + place.lift * 1.5f;
+
     canvas.pool({canvas.size.x * 0.5f, canvas.size.y},
-                {canvas.size.x * 0.55f, canvas.barHeight + canvas.units(290.f)},
+                {canvas.size.x * 0.55f, height},
                 0.62f * shaded);
 }
 
 void PromptLine::drawWords(Canvas& canvas, float letterbox)
 {
-    auto baseline = canvas.size.y
-                    - std::lerp(canvas.units(112.f),
-                                canvas.barHeight * 0.5f - canvas.units(8.f),
-                                easeInOut(letterbox));
+    auto place = placePhrase(canvas);
+    auto style = legible(canvas, promptStyle, 16.f);
+    auto inBar = (canvas.barHeight + canvas.safe.bottom) * 0.5f
+                 - canvas.units(8.f) * place.growth;
+
+    // A slim bar can be all system bar: then the words stand on it.
+    auto closedBar = letterbox > 0.f ? canvas.barHeight / letterbox : 0.f;
+
+    if (canvas.safe.bottom > 0.f
+        && closedBar - canvas.safe.bottom < canvas.units(style.size) * 1.5f)
+        inBar = canvas.size.y - canvas.bottom() + canvas.units(style.size) * 0.8f;
+
+    auto baseline =
+        canvas.size.y - std::lerp(place.wordsHeight, inBar, easeInOut(letterbox));
 
     for (const auto& line: lines)
     {
@@ -107,9 +153,12 @@ void PromptLine::drawWords(Canvas& canvas, float letterbox)
         if (line.pulses)
             alpha *= std::lerp(0.45f, 1.f, breathe(line.presence.age(), 2.8f));
 
-        auto at = Point {canvas.size.x * 0.5f, baseline + canvas.units(slide)};
-        canvas.text(
-            line.words, at, Align::Centre, promptStyle, withAlpha(ivory, alpha));
+        auto at = Point {canvas.middle(), baseline + canvas.units(slide)};
+        canvas.text(line.words,
+                    at,
+                    Align::Centre,
+                    fitted(canvas, line.words, style, canvas.roomAcross()),
+                    withAlpha(ivory, alpha));
     }
 }
 
@@ -143,17 +192,18 @@ void RoundMarks::draw(Canvas& canvas)
     if (presence.isGone(1.f))
         return;
 
-    auto y = canvas.barHeight + canvas.units(44.f);
-    auto spacing = canvas.units(46.f);
-    auto half = canvas.units(15.f);
-    auto thick = std::max(canvas.units(2.f), canvas.pixel());
+    auto growth = placePhrase(canvas).growth;
+    auto y = canvas.top() + canvas.units(44.f);
+    auto spacing = canvas.units(46.f) * growth;
+    auto half = canvas.units(15.f) * growth;
+    auto thick = std::max(canvas.units(2.f) * growth, canvas.pixel());
 
     for (auto i = 0; i < 3; ++i)
     {
         const auto& mark = marks[(std::size_t) i];
         auto alpha = easeInOut(presence.entered(0.1f * (float) i, 0.7f))
                      * (1.f - easeInOut(presence.left(0.f, 0.6f)));
-        auto at = Point {canvas.size.x * 0.5f + spacing * (float) (i - 1), y};
+        auto at = Point {canvas.middle() + spacing * (float) (i - 1), y};
         auto idle = (i == current ? 0.55f + 0.3f * breathe(canvas.time, 3.2f) : 0.4f)
                     + 0.15f * canvas.daylight;
         auto fill = std::max(mark.fill.value, 0.f);

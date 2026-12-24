@@ -26,16 +26,19 @@ in the repository is the app icon.
 
 ## How to play
 
-| Action | Keyboard and mouse | Gamepad |
-|---|---|---|
-| Start, on the title | any key except Escape, F and modifiers, or a click in the window | any button, or the right trigger |
-| Move | WASD or arrow keys | left stick |
-| Look | mouse | right stick |
-| Jump | Space | south button (A) |
-| Strike | left click or E | west button (X) or right trigger |
-| Restart | R | Back |
-| Full screen on or off | F | none |
-| Quit | Escape or Cmd+Q | none |
+| Action | Keyboard and mouse | Gamepad | Touch |
+|---|---|---|---|
+| Start, on the title | any key except Escape, F and modifiers, or a click in the window | any button, or the right trigger | tap |
+| Move | WASD or arrow keys | left stick | drag on the left |
+| Look | mouse | right stick | drag on the right |
+| Jump | Space | south button (A) | the large button |
+| Strike | left click or E | west button (X) or right trigger | the button beside it |
+| Restart | R | Back | the replay button, once the game is won |
+| Full screen on or off | F | none | none |
+| Quit | Escape or Cmd+Q | none | none |
+
+The on-screen controls show from the start on a phone or tablet, and elsewhere from the
+first touch. They hide while a keyboard, mouse or gamepad is used.
 
 Restart does nothing special on the title. In a game it skips the title and picks a new
 melody. If you wait too long to answer, the stones sing the phrase again.
@@ -102,7 +105,8 @@ where it cannot, as on GitHub Pages, `isolation.js`, a service worker, adds them
 
 **Debugging**
 
-- `--log`: prints phase changes, with simulated times and strikes.
+- `--log`: prints phase changes, with simulated times and strikes; without the bot, also
+  where Pip and the camera are, twice a second.
 - `--timing`: prints average frame times at the end.
 - `--physics-report`: prints the cost of the physics and its contacts at the end.
 - `--phase NAME`: starts in Title, Intro, Calling, Responding, Wrong, RoundComplete,
@@ -149,6 +153,7 @@ processing renders offline, without a device, for tests, captures and recordings
 | `litho_Physics` | Jolt wrapper: world, bodies, character controller |
 | `litho_Camera` | Follow camera, focus, cinematic moves, shake |
 | `litho_Game` | Phases, melody, call and response; pure logic |
+| `litho_Touch` | Fingers to controls: floating stick, look, buttons and their layout; pure logic |
 | `litho_Anim` | Pip's rig and procedural animation |
 | `litho_World` | Terrain, cliffs, pool bed, boulders, far ridges |
 | `litho_Stones` | Singing stones, Heart, glyphs, paving, loose rocks |
@@ -158,7 +163,7 @@ processing renders offline, without a device, for tests, captures and recordings
 | `litho_Look` | Everything about the picture that follows dawn |
 | `litho_FX` | Custom scene effects |
 | `litho_Particles` | Compute-simulated particles |
-| `litho_HUD` | Title, phrase tracker, prompts, hints, end card |
+| `litho_HUD` | Title, phrase tracker, prompts, hints, end card, on-screen touch controls |
 | `litho_Preview` | Harness that renders one module's content by itself |
 
 The modules meet in `Apps/Lithophone`; `docs/app.md` describes it.
@@ -166,14 +171,14 @@ The modules meet in `Apps/Lithophone`; `docs/app.md` describes it.
 ## How it was verified
 
 - Headless captures of the game, played by the bot, and of most modules through previews.
-- Test suites for 13 modules in `Tests/`. Look, FX, Particles, HUD, Preview and the app
+- Test suites for 14 modules in `Tests/`. Look, FX, Particles, HUD, Preview and the app
   itself have none and were judged from pictures.
 - An offline recording of a whole session's sound, made by the game itself.
 
 Nobody has yet tried the following, so check these first:
 
 - full screen on a high-resolution display;
-- a person playing, with keyboard and mouse or with a gamepad;
+- a person playing, with keyboard and mouse, with a gamepad or by touch;
 - sound through a live audio device;
 - any machine other than the Mac Studio it was built on.
 

@@ -42,6 +42,17 @@ App::App(const Options& optionsToUse)
     presentation.reset(now);
 }
 
+Touch::Mode App::touchMode() const
+{
+    if (isOnTitle())
+        return Touch::Mode::Title;
+
+    // For as long as play is free, not just under the end card: fingers have no
+    // other way to restart.
+    return now.progress.phase == Game::Phase::FreePlay ? Touch::Mode::Ended
+                                                       : Touch::Mode::Playing;
+}
+
 void App::step(const Controls& fromPlayer)
 {
     auto controls = fromPlayer;
@@ -68,6 +79,9 @@ void App::step(const Controls& fromPlayer)
                 stepDelta);
     director.step(controls, player.pip(), player.events());
     now.usingGamepad = controls.usingGamepad;
+    now.usingTouch = fromPlayer.usingTouch;
+    now.touch = fromPlayer.touch;
+    now.safeInsets = fromPlayer.safeInsets;
 
     if (options.dawnSweep > 0.f)
         options.dawn = saturate(*options.dawn + stepDelta / options.dawnSweep);

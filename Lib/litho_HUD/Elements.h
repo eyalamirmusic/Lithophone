@@ -19,6 +19,7 @@ public:
 private:
     Presence presence;
     bool gamepad = false;
+    bool touch = false;
 };
 
 class EndCard
@@ -30,6 +31,7 @@ public:
 private:
     Presence presence;
     bool gamepad = false;
+    bool touch = false;
 };
 
 class PhraseTracker
@@ -113,11 +115,104 @@ public:
     void draw(Canvas& canvas);
 
 private:
+    void drawTouch(Canvas& canvas);
+
     Presence presence;
     bool gamepad = false;
+    bool touch = false;
     bool wanted = false;
     float shownFor = 0.f;
 };
+
+enum class TouchGlyph
+{
+    None,
+    Jump,
+    Strike
+};
+
+// Centred, for a button of the given radius in points.
+void drawTouchGlyph(Canvas& canvas,
+                    TouchGlyph glyph,
+                    Point centre,
+                    float radius,
+                    const Color& colour);
+
+// The stick and the buttons. Works in points, never in design units.
+class TouchPad
+{
+public:
+    void update(const State& state, float dt);
+    void draw(Canvas& canvas);
+
+private:
+    struct Control
+    {
+        void update(bool shouldShow, bool pressed, float dt);
+        float alpha() const;
+
+        Presence presence;
+        Point centre;
+        float radius = 0.f;
+
+        // 0 at rest, 1 under a finger.
+        float light = 0.f;
+    };
+
+    static void follow(Control& control,
+                       const TouchButton& button,
+                       bool allowed,
+                       float dt);
+    void followStick(const TouchStick& given, bool allowed, float dt);
+    static void drawButton(Canvas& canvas, const Control& control, TouchGlyph glyph);
+    void drawStick(Canvas& canvas) const;
+
+    Control stick;
+    Point knobOffset;
+    Control jump;
+    Control strike;
+    Control restart;
+};
+
+// The style, enlarged on a touch screen to be at least so many points tall.
+Lettering legible(const Canvas& canvas, Lettering style, float points);
+
+// The style, reduced until the line is no wider than that many points.
+Lettering
+    fitted(Canvas& canvas, std::string_view text, Lettering style, float width);
+
+// Where the prompt and the phrase's notes under it go: at the foot of the
+// screen, or over the touch controls when there is no room between them.
+struct PhrasePlace
+{
+    // Of the prompt and the notes, for a touch screen.
+    float growth = 1.f;
+
+    // How far the controls pushed them up.
+    float lift = 0.f;
+
+    // From the bottom of the screen, with no letterbox.
+    float wordsHeight = 0.f;
+
+    // The box around both.
+    float top = 0.f;
+    float halfWidth = 0.f;
+};
+
+PhrasePlace placePhrase(Canvas& canvas);
+
+// Where a centred line can have its baseline, at or above the given one,
+// without running under a control.
+float baselineClearOf(const TouchControls& controls,
+                      Point baseline,
+                      float halfWidth,
+                      float height);
+
+// The same for a line near the top, which goes under the button instead.
+float baselineUnder(const TouchButton& button,
+                    Point baseline,
+                    float halfWidth,
+                    float height);
 
 class Letterbox
 {

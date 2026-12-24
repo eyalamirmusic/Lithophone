@@ -38,6 +38,15 @@ GameWindow::GameWindow(const Options& options)
     , mouseLock(window)
 {
     view.readControls = [this](float seconds) { return readControls(seconds); };
+    view.onTouch = [this](const auto& event) { touch.handle(event); };
+
+    // Not in a browser: there eacp cancels each finger itself.
+    window.events.onActivationChanged = [this](bool isActive)
+    {
+        if (!isActive)
+            touch.cancelAll();
+    };
+
     view.keepsTiming = printsTiming;
     view.tallestDrawable = options.renderHeight.value_or(
         Render::defaultDrawableHeight(options.quality));
@@ -70,8 +79,14 @@ Controls GameWindow::readControls(float seconds)
     if (result.toggleFullscreen)
         window.setFullScreen(!window.isFullScreen());
 
+    // Before the fingers' presses go in: only a key or a click may ask for the
+    // lock.
+    auto pressed = result;
+    touch.addTo(result, view, app.touchMode());
+
     // A bot has no use for the mouse, and its owner may.
-    mouseLock.update(!app.isOnTitle() && !isPlayedByBot, result, seconds);
+    auto usesMouse = !isPlayedByBot && !result.usingTouch;
+    mouseLock.update(!app.isOnTitle() && usesMouse, pressed, seconds);
     return result;
 }
 } // namespace Litho

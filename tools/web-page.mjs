@@ -3,7 +3,7 @@
 // the flags eacp's launcher uses, and prints the page's console with real
 // seconds since the load. Plain node, no packages.
 //
-//   node web-page.mjs <directory> <out prefix> <at,at,...> <WxH> [--profile | --no-webgpu | --no-isolation] [-- game args...]
+//   node web-page.mjs <directory> <out prefix> <at,at,...> <WxH> [--profile | --no-webgpu | --no-isolation | --phone [touches...]] [-- game args...]
 //
 // Takes a picture at each time given, as <out prefix>-<at>.png, with the frame
 // rate, the length of the frames and the memory up to there, and stops after
@@ -11,6 +11,11 @@
 // --profile prints the slowest functions (link with --profiling-funcs for their
 // names); --no-webgpu hides WebGPU from the page; --no-isolation serves without
 // the headers threads need, as GitHub Pages does.
+//
+// --phone emulates a phone with a screen of <WxH> points, and prints requests for
+// the pointer lock. Its touches are seconds since the load and an action, positions
+// in points: 8:down:<finger>:x,y  8.1:move:<finger>:x,y  8.2:up:<finger>
+// 8:cancel (every finger)  8:mouse:x,y  0:insets:top,left,bottom,right (the notch)
 
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -22,7 +27,9 @@ const chromePath = process.env.CHROME
     ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const [directory, prefix, times, size, ...rest] = process.argv.slice(2);
 const profiles = rest[0] === '--profile';
+const isPhone = rest[0] === '--phone';
 const gameArguments = rest.slice(rest.indexOf('--') + 1);
+const touches = isPhone ? rest.slice(1, rest.indexOf('--')).map(step => step.split(':')) : [];
 const [width, height] = size.split('x').map(Number);
 const sleep = seconds => new Promise(done => setTimeout(done, seconds * 1000));
 
@@ -152,6 +159,62 @@ const watcher = `
     };
     requestAnimationFrame(tick);`;
 
+const phoneWatcher = `
+    console.log('pointer: coarse', matchMedia('(pointer: coarse)').matches);
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'])
+        addEventListener(type, event => console.log(type, event.pointerType, event.pointerId), true);
+    const requestPointerLock = Element.prototype.requestPointerLock;
+    Element.prototype.requestPointerLock = function(...args)
+    {
+        console.log('POINTER LOCK requested');
+        return requestPointerLock.apply(this, args);
+    };`;
+
+const fingers = new Map();
+
+// Chrome wants every finger that is down, except in an end: the one lifted alone.
+const pointOf = ([id, [x, y]]) => ({id, x, y});
+const sendTouch = (type, touchPoints) =>
+    call('Input.dispatchTouchEvent', {type, touchPoints});
+
+const setFinger = (type, id, at) =>
+{
+    fingers.set(+id, at.split(',').map(Number));
+    return sendTouch(type, [...fingers].map(pointOf));
+};
+
+const touchActions = {
+    down: (id, at) => setFinger('touchStart', id, at),
+    move: (id, at) => setFinger('touchMove', id, at),
+    up: id =>
+    {
+        const lifted = pointOf([+id, fingers.get(+id)]);
+        fingers.delete(+id);
+        return sendTouch('touchEnd', [lifted]);
+    },
+    cancel: () => (fingers.clear(), sendTouch('touchCancel', [])),
+    mouse: at =>
+    {
+        const [x, y] = at.split(',').map(Number);
+        return call('Input.dispatchMouseEvent', {type: 'mouseMoved', x, y});
+    },
+    insets: sides =>
+    {
+        const [top, left, bottom, right] = sides.split(',').map(Number);
+        return call('Emulation.setSafeAreaInsetsOverride', {insets: {top, left, bottom, right}});
+    },
+};
+
+async function playTouches()
+{
+    for (const [at, action, ...details] of touches)
+    {
+        await sleep(Math.max(at - (performance.now() - start) / 1000, 0));
+        print(`${action} ${details.join(' ')}`);
+        await touchActions[action](...details);
+    }
+}
+
 const evaluate = async expression =>
     (await call('Runtime.evaluate', {expression, returnByValue: true})).result.value;
 
@@ -167,7 +230,14 @@ try
     }
 
     await call('Emulation.setDeviceMetricsOverride',
-               {width, height, deviceScaleFactor: 1, mobile: false});
+               {width, height, deviceScaleFactor: isPhone ? 3 : 1, mobile: isPhone});
+
+    if (isPhone)
+    {
+        await call('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
+        await call('Page.addScriptToEvaluateOnNewDocument', {source: phoneWatcher});
+    }
+
     await call('Page.addScriptToEvaluateOnNewDocument', {source: watcher});
 
     if (rest[0] === '--no-webgpu')
@@ -181,6 +251,9 @@ try
     start = performance.now();
     await call('Page.navigate',
                {url: `http://127.0.0.1:${server.address().port}${site}?${query}`});
+
+    const touching = playTouches();
+    touching.catch(() => {});
 
     for (const at of times.split(',').map(Number))
     {
@@ -213,6 +286,8 @@ try
             fs.writeFileSync(`${prefix}-${at}.png`, Buffer.from(shot.data, 'base64'));
         }
     }
+
+    await touching;
 
     if (profiles)
     {

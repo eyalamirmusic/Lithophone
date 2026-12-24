@@ -1,17 +1,22 @@
 #include <litho_HUD/Overlay.h>
 #include <litho_Preview/Preview.h>
 
+#include <algorithm>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
 
 // Plays a whole game's interface over a simple landscape:
 //   --moment title|song|answer|wrong|round|controls|finale|end
-//   --bright, --gamepad, --scale 2 (points are pixels / scale)
+//   --bright, --gamepad, --touch, --scale 2 (points are pixels / scale)
+//   --safe left,top,right,bottom (what notches take, in points)
+// With --touch, the answer moment has the stick pushed and strike held.
 // A moment only picks a --time, so an explicit --time wins.
 
 using namespace EACPModels;
+using eacp::Graphics::Insets;
 using Litho::HUD::Prompt;
 using Litho::HUD::Screen;
 
@@ -92,6 +97,54 @@ Litho::HUD::State scripted(float t, float delta)
     return state;
 }
 
+// Where litho_Touch puts them.
+Litho::HUD::TouchControls
+    touchControls(float t, float width, float height, const Insets& safe)
+{
+    auto controls = Litho::HUD::TouchControls {};
+    auto shortSide = std::min(width, height);
+    auto pushed = t > 12.5f && t < 14.f;
+    auto margin = std::clamp(shortSide * 0.06f, 16.f, 40.f);
+    auto right = width - safe.right - margin;
+    auto bottom = height - safe.bottom - margin;
+
+    auto thumb = std::clamp(shortSide * 0.14f, 48.f, 72.f);
+    controls.stick.centre = {safe.left + margin + thumb, bottom - thumb};
+    controls.stick.radius = thumb;
+    controls.stick.active = pushed;
+    controls.stick.knob = {controls.stick.centre.x + thumb * 0.5f,
+                           controls.stick.centre.y - thumb * 0.7f};
+
+    auto jump = std::clamp(shortSide * 0.095f, 34.f, 46.f);
+    controls.jump = {
+        .centre = {right - jump, bottom - jump}, .radius = jump, .visible = true};
+
+    auto strike = std::clamp(shortSide * 0.08f, 29.f, 40.f);
+    auto reach = jump + 18.f + strike;
+    controls.strike = {.centre = {controls.jump.centre.x - 0.940f * reach,
+                                  controls.jump.centre.y - 0.342f * reach},
+                       .radius = strike,
+                       .held = pushed,
+                       .visible = true};
+
+    auto restart = std::clamp(shortSide * 0.075f, 28.f, 36.f);
+    controls.restart = {.centre = {right - restart, safe.top + margin + restart},
+                        .radius = restart,
+                        .visible = t >= 27.f};
+    return controls;
+}
+
+// left,top,right,bottom
+Insets parseInsets(const std::string& text)
+{
+    auto insets = Insets {};
+    auto stream = std::istringstream {text};
+    auto comma = ',';
+    stream >> insets.left >> comma >> insets.top >> comma >> insets.right >> comma
+        >> insets.bottom;
+    return insets;
+}
+
 int addMaterial(Model& model, const Vec3& colour, float glow = 0.f)
 {
     auto material = Material {};
@@ -140,7 +193,9 @@ int main(int argc, char** argv)
     auto kept = std::vector<std::string> {};
     auto bright = false;
     auto gamepad = false;
+    auto touch = false;
     auto scale = 1.f;
+    auto safe = Insets {};
 
     for (auto i = 0; i < argc; ++i)
     {
@@ -151,8 +206,12 @@ int main(int argc, char** argv)
             bright = true;
         else if (flag == "--gamepad")
             gamepad = true;
+        else if (flag == "--touch")
+            touch = true;
         else if (flag == "--scale" && hasValue)
             scale = std::stof(argv[++i]);
+        else if (flag == "--safe" && hasValue)
+            safe = parseInsets(argv[++i]);
         else if (flag == "--moment" && hasValue)
         {
             auto name = std::string_view {argv[++i]};
@@ -196,6 +255,15 @@ int main(int argc, char** argv)
         auto state = scripted(frame.time, frame.delta);
         state.daylight = bright ? 1.f : 0.f;
         state.usingGamepad = gamepad;
+        state.usingTouch = touch;
+        state.safeInsets = safe;
+
+        if (touch)
+            state.touch = touchControls(frame.time,
+                                        (float) frame.view.width / scale,
+                                        (float) frame.view.height / scale,
+                                        safe);
+
         current().update(state, frame.delta);
     };
 

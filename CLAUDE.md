@@ -56,6 +56,7 @@ and builds there. Calls queue behind a lock, so agents can run it at the same ti
     Lib/litho_Physics        Jolt: world, bodies, character controller
     Lib/litho_Camera         game camera
     Lib/litho_Game           game rules
+    Lib/litho_Touch          fingers to controls: stick, look, buttons, their layout
     Lib/litho_Anim           rig spec and procedural animation
     Lib/litho_World          terrain, cliffs, pool bed, boulders
     Lib/litho_Stones         singing stones, Heart, paving, loose rocks

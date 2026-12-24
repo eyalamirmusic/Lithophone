@@ -75,6 +75,7 @@ void TitleCard::update(const State& state, float dt)
 {
     presence.update(state.screen == Screen::Title, dt);
     gamepad = state.usingGamepad;
+    touch = state.usingTouch;
 }
 
 void TitleCard::draw(Canvas& canvas)
@@ -83,7 +84,13 @@ void TitleCard::draw(Canvas& canvas)
         return;
 
     // In the sky: the title's camera keeps the Heart under it.
-    auto centre = Point {canvas.size.x * 0.5f, canvas.size.y * 0.2f};
+    auto name = fitted(canvas,
+                       "LITHOPHONE",
+                       {.size = 92.f, .weight = 300, .tracking = 38.f},
+                       canvas.roomAcross());
+    auto centre = Point {
+        canvas.middle(),
+        std::max(canvas.size.y * 0.2f, canvas.safe.top + canvas.units(name.size))};
     auto drift = -easeInOut(presence.left(0.f, 1.6f)) * canvas.units(26.f);
     auto there = easeInOut(presence.entered(0.f, 1.5f))
                  * (1.f - easeInOut(presence.left(0.f, 1.2f)));
@@ -95,36 +102,45 @@ void TitleCard::draw(Canvas& canvas)
     canvas.text("LITHOPHONE",
                 {centre.x, centre.y},
                 Align::Centre,
-                {.size = 92.f, .weight = 300, .tracking = 38.f},
+                name,
                 ivory,
                 driftingLetters(canvas, presence, 0.35f, 0.075f, 22.f));
 
     drawStoneRule(canvas,
                   {centre.x, centre.y + canvas.units(50.f) + drift * 0.6f},
-                  330.f,
+                  std::min(330.f, canvas.roomAcross() * 0.5f / canvas.units(1.f)),
                   presence,
                   1.0f,
                   0.35f);
 
-    canvas.text("make a sound, wake the sun",
-                {centre.x, centre.y + canvas.units(98.f)},
+    auto calling = std::string_view {"make a sound, wake the sun"};
+    auto callingStyle =
+        legible(canvas, {.size = 22.f, .weight = 500, .tracking = 5.5f}, 14.f);
+    auto callingDrop = 98.f + (callingStyle.size - 22.f) * 1.5f;
+
+    canvas.text(calling,
+                {centre.x, centre.y + canvas.units(callingDrop)},
                 Align::Centre,
-                {.size = 22.f, .weight = 500, .tracking = 5.5f},
+                fitted(canvas, calling, callingStyle, canvas.roomAcross()),
                 withAlpha(ivory, 0.96f),
                 driftingLetters(canvas, presence, 1.4f, 0.018f, 9.f));
 
     auto ready = easeInOut(presence.entered(2.6f, 1.f))
                  * (1.f - easeInOut(presence.left(0.f, 0.35f)));
     auto pulse = std::lerp(0.42f, 0.95f, breathe(presence.age() - 2.6f, 2.8f));
-    auto baseline = canvas.size.y - canvas.barHeight - canvas.units(92.f);
+    auto baseline = canvas.bottom() - canvas.units(92.f);
 
     canvas.pool({canvas.size.x * 0.5f, canvas.size.y},
                 {canvas.size.x * 0.6f, canvas.units(240.f)},
                 0.4f * ready);
-    canvas.text(gamepad ? "press start" : "press any key",
-                {canvas.size.x * 0.5f, baseline},
+
+    auto style = Lettering {.size = 17.f, .weight = 500, .tracking = 4.5f};
+    canvas.text(touch     ? "tap to begin"
+                : gamepad ? "press start"
+                          : "press any key",
+                {canvas.middle(), baseline},
                 Align::Centre,
-                {.size = 17.f, .weight = 500, .tracking = 4.5f},
+                legible(canvas, style, 15.f),
                 withAlpha(ivory, ready * pulse));
 }
 
@@ -132,6 +148,7 @@ void EndCard::update(const State& state, float dt)
 {
     presence.update(state.screen == Screen::End, dt);
     gamepad = state.usingGamepad;
+    touch = state.usingTouch;
 }
 
 void EndCard::draw(Canvas& canvas)
@@ -140,25 +157,40 @@ void EndCard::draw(Canvas& canvas)
         return;
 
     // In the sky over the finale's view, with the sun itself below the words.
-    auto centre = Point {canvas.size.x * 0.5f, canvas.size.y * 0.1f};
+    constexpr auto ruleHalfWidth = 250.f;
+    auto news = std::string_view {"the sun is up"};
+    auto newsStyle = fitted(canvas,
+                            news,
+                            {.size = 56.f, .weight = 500, .tracking = 9.f},
+                            canvas.roomAcross());
+    auto newsHeight = canvas.units(newsStyle.size);
+    auto centre =
+        Point {canvas.middle(),
+               std::max(canvas.size.y * 0.1f, canvas.safe.top + newsHeight * 1.2f)};
+    auto high = centre.y;
+    centre.y = baselineUnder(canvas.controls.restart,
+                             centre,
+                             std::max(canvas.measure(news, newsStyle) * 0.5f,
+                                      canvas.units(ruleHalfWidth)),
+                             newsHeight * 0.75f);
     auto there = easeInOut(presence.entered(0.f, 1.5f))
                  * (1.f - easeInOut(presence.left(0.f, 1.2f)));
 
     // As wide as the sky, or it would be a dark cloud around the words.
     canvas.pool({centre.x, 0.f},
-                {canvas.size.x, canvas.size.y * 0.24f},
+                {canvas.size.x, canvas.size.y * 0.24f + (centre.y - high) * 1.5f},
                 0.42f * there);
 
-    canvas.text("the sun is up",
+    canvas.text(news,
                 centre,
                 Align::Centre,
-                {.size = 56.f, .weight = 500, .tracking = 9.f},
+                newsStyle,
                 ivory,
                 driftingLetters(canvas, presence, 0.3f, 0.06f, 18.f));
 
     drawStoneRule(canvas,
                   {centre.x, centre.y + canvas.units(36.f)},
-                  250.f,
+                  ruleHalfWidth,
                   presence,
                   1.0f,
                   0.8f);
@@ -167,15 +199,34 @@ void EndCard::draw(Canvas& canvas)
                  * (1.f - easeInOut(presence.left(0.f, 0.35f)));
     auto pulse = std::lerp(0.75f, 1.f, breathe(presence.age() - 2.4f, 2.8f));
 
-    auto baseline = canvas.size.y - canvas.barHeight - canvas.units(40.f);
+    auto words = touch     ? "tap replay to play again"
+                 : gamepad ? "press back to play again"
+                           : "press R to play again";
+    auto style =
+        fitted(canvas,
+               words,
+               legible(canvas, {.size = 14.f, .weight = 500, .tracking = 3.f}, 13.f),
+               canvas.roomAcross());
+    auto baseline = canvas.bottom() - canvas.units(40.f);
+    auto lifted = canvas.safe.bottom;
+
+    if (touch)
+    {
+        auto clear = baselineClearOf(canvas.controls,
+                                     {canvas.middle(), baseline},
+                                     canvas.measure(words, style) * 0.5f,
+                                     canvas.units(style.size));
+        lifted += baseline - clear;
+        baseline = clear;
+    }
 
     canvas.pool({canvas.size.x * 0.5f, canvas.size.y},
-                {canvas.size.x * 0.28f, canvas.units(130.f)},
+                {canvas.size.x * 0.28f, canvas.units(130.f) + lifted * 1.5f},
                 0.45f * ready);
-    canvas.text(gamepad ? "press back to play again" : "press R to play again",
-                {canvas.size.x * 0.5f, baseline},
+    canvas.text(words,
+                {canvas.middle(), baseline},
                 Align::Centre,
-                {.size = 14.f, .weight = 500, .tracking = 3.f},
+                style,
                 withAlpha(ivory, ready * pulse));
 }
 } // namespace Litho::HUD

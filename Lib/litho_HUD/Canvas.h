@@ -1,10 +1,12 @@
 #pragma once
 
 #include "ShapeBatch.h"
+#include "State.h"
 
 #include <eacp/Core/Maths/Maths.h>
 #include <eacp/Text/Text.h>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -83,6 +85,26 @@ public:
 
     // Height of each letterbox bar on screen now.
     float barHeight = 0.f;
+
+    eacp::Graphics::Insets safe;
+
+    // Edges of the part clear of notches, system bars and the letterbox.
+    float left() const { return safe.left; }
+    float right() const { return size.x - safe.right; }
+    float top() const { return std::max(barHeight, safe.top); }
+    float bottom() const { return size.y - std::max(barHeight, safe.bottom); }
+    float middle() const { return (left() + right()) * 0.5f; }
+
+    // How wide a centred line may be.
+    float roomAcross() const
+    {
+        return std::max(right() - left() - units(96.f), 1.f);
+    }
+
+    // Set while the on-screen controls are in use. They are where they rest, not
+    // where a thumb takes them, so that what keeps clear of them holds still.
+    bool touch = false;
+    TouchControls controls;
 
     float daylight = 0.f;
     float time = 0.f;

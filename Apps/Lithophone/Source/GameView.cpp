@@ -30,6 +30,24 @@ GameView::GameView(App& appToShow)
 
     // Even at 60 rather than uneven above it, on a 120 Hz display.
     setMaxFps(60);
+
+    // Fingers no longer come as mouse events.
+    setHandlesTouchEvents();
+}
+
+void GameView::touchBegan(const eacp::Graphics::TouchEvent& event)
+{
+    onTouch(event);
+}
+
+void GameView::touchMoved(const eacp::Graphics::TouchEvent& event)
+{
+    onTouch(event);
+}
+
+void GameView::touchEnded(const eacp::Graphics::TouchEvent& event)
+{
+    onTouch(event);
 }
 
 void GameView::fitDrawable()
@@ -87,6 +105,9 @@ void GameView::step()
     auto held = Controls {};
     held.move = waiting.move;
     held.usingGamepad = waiting.usingGamepad;
+    held.usingTouch = waiting.usingTouch;
+    held.touch = waiting.touch;
+    held.safeInsets = waiting.safeInsets;
     waiting = held;
 }
 

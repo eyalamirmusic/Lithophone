@@ -121,8 +121,11 @@ void PhraseTracker::draw(Canvas& canvas)
         return;
 
     auto count = (float) pips.size();
-    auto y = canvas.size.y - canvas.barHeight - canvas.units(66.f);
-    auto middle = canvas.size.x * 0.5f + canvas.units(shake.value);
+    auto place = placePhrase(canvas);
+    auto y = canvas.bottom() - canvas.units(66.f) * place.growth - place.lift;
+    auto middle = canvas.middle() + canvas.units(shake.value);
+    auto spacing = std::min(canvas.units(pipSpacing) * place.growth,
+                            canvas.roomAcross() / count);
 
     for (auto i = 0; i < (int) pips.size(); ++i)
     {
@@ -134,13 +137,12 @@ void PhraseTracker::draw(Canvas& canvas)
         if (alpha <= 0.f)
             continue;
 
-        auto at = Point {
-            middle + canvas.units(pipSpacing) * ((float) i - (count - 1.f) * 0.5f),
-            y + canvas.units(10.f) * (1.f - easeOut(in))};
+        auto at = Point {middle + spacing * ((float) i - (count - 1.f) * 0.5f),
+                         y + canvas.units(10.f) * (1.f - easeOut(in))};
         auto fill = std::max(pip.fill.value, 0.f);
         auto shown = std::min(fill, 1.f);
-        auto radius =
-            canvas.units(pipRadius) * std::max(1.f + 0.75f * pip.swell.value, 0.6f);
+        auto radius = canvas.units(pipRadius) * place.growth
+                      * std::max(1.f + 0.75f * pip.swell.value, 0.6f);
 
         auto waiting =
             i == awaited ? breathe(canvas.time, 1.5f) * (1.f - shown) : 0.f;
