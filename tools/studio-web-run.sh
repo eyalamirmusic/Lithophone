@@ -21,7 +21,7 @@ done
 [[ $# -eq 0 ]] || shift
 
 "$node" "$eacp/CMake/Web/Launch.mjs" headless "$root/build-web/bin/Lithophone.js" \
-    --webgpu --chrome "$chrome" ${launcher[@]+"${launcher[@]}"} -- --mute "$@" 2>&1 \
+    --webgpu --isolated --chrome "$chrome" ${launcher[@]+"${launcher[@]}"} -- --mute "$@" 2>&1 \
     | perl -MTime::HiRes=time -ne \
         'BEGIN { $| = 1; $t = time } printf "%7.2f  %s", time - $t, $_' > "$log"
 code="${PIPESTATUS[0]}"

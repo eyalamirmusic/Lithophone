@@ -62,6 +62,12 @@ Link-time optimisation is off by default; `-DLITHOPHONE_LTO=ON` turns it on. To 
 flags, run `build/bin/Lithophone.app/Contents/MacOS/Lithophone` directly. With no flags
 the game starts in full screen, with sound.
 
+For browsers with WebGPU, `cmake --preset web && cmake --build --preset web` builds with
+Emscripten. Publish `index.html`, `isolation.js`, `Lithophone.js` and `Lithophone.wasm`
+from `build-web/bin` together, over https. The game uses threads, so the host should send
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`;
+where it cannot, as on GitHub Pages, `isolation.js`, a service worker, adds them.
+
 **Quality and resolution**
 
 - `--quality web|low|medium|high`: chosen from the GPU's name by default. Medium adds

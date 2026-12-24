@@ -109,8 +109,21 @@ Both commands build first and use headless Chrome on the build box, with no soun
     # index.html as published: pictures, frame rate, memory, when the cover went
     tools/remote.sh web-page web 10,25 1600x900 -- --autoplay --log --mute
 
-- The level is built on the page's one thread, so its cost is the loading time.
-  `Level.cpp`'s `Budget` for `Quality::Web` is where to cut it. `web-page ... --profile`
+    # The same from a host that sends no isolation headers, as GitHub Pages
+    tools/remote.sh web-page web 10 1600x900 --no-isolation -- --autoplay --mute
+
+- The app is built with eacp's `THREADS`, so MakeASound plays through an AudioWorklet,
+  off the page's thread. A browser allows threads only in a cross-origin isolated page:
+  over https or on localhost, with `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: require-corp`. Where the host does not send them,
+  `index.html` registers the service worker `isolation.js`, which adds them, and
+  reloads once.
+- A host needs `index.html`, `isolation.js`, `Lithophone.js` and `Lithophone.wasm`, all in
+  one directory, at any path. eacp's own page, `Lithophone.html` with `eacp-app.js`, is
+  not needed, and has no service worker of its own.
+- The page's thread builds the level and waits for it, so its cost is the loading time.
+  `Kit::parallelRanges` shares the work with eacp's thread pool, one worker per core,
+  as it does natively. `Level.cpp`'s `Budget` for `Quality::Web` is where to cut it. `web-page ... --profile`
   lists the slowest functions; for their names, link with `--profiling-funcs`.
 - `web-page ... --no-webgpu` shows what a browser without WebGPU gets.
 

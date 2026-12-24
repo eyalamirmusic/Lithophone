@@ -3,7 +3,10 @@ file(GLOB_RECURSE sources CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.h")
 litho_keep_own_platform(sources)
 
+# Only the web build reads THREADS: it gives MakeASound its AudioWorklet, and
+# needs a cross-origin isolated page (docs/app.md).
 eacp_add_app(Lithophone ${sources}
+        THREADS
         BUNDLE_ID com.eyalamir.lithophone
         DISPLAY_NAME "Lithophone"
         ICON Resources/AppIcon.png
@@ -39,21 +42,28 @@ endif ()
 # The generated textures and meshes are hundreds of megabytes while they are
 # being made; past 2 GB a page has to be told. eacp lets the memory grow.
 # index.html is the game's own page, full window; eacp's Lithophone.html beside
-# it also shows what the program prints.
+# it also shows what the program prints. isolation.js is index.html's service
+# worker, for hosts that cannot send the isolation headers.
 if (EMSCRIPTEN)
     target_link_options(Lithophone PRIVATE
             -sSTACK_SIZE=8MB
             -sINITIAL_MEMORY=256MB
             -sMAXIMUM_MEMORY=4GB)
 
-    set(web_page "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/index.html")
+    set(web_files "")
 
-    add_custom_command(OUTPUT "${web_page}"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_CURRENT_SOURCE_DIR}/Web/index.html" "${web_page}"
-            DEPENDS Web/index.html
-            VERBATIM)
-    add_custom_target(LithophoneWebPage DEPENDS "${web_page}")
+    foreach (name index.html isolation.js)
+        set(web_file "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${name}")
+        list(APPEND web_files "${web_file}")
+
+        add_custom_command(OUTPUT "${web_file}"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${CMAKE_CURRENT_SOURCE_DIR}/Web/${name}" "${web_file}"
+                DEPENDS "Web/${name}"
+                VERBATIM)
+    endforeach ()
+
+    add_custom_target(LithophoneWebPage DEPENDS ${web_files})
     add_dependencies(Lithophone LithophoneWebPage)
 endif ()
 

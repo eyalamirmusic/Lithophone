@@ -86,11 +86,45 @@
         cover.classList.remove('gone');
     };
 
+    // The history entry's state outlives a reload: it says that this page is one.
+    const hasReloaded = history.state === 'isolating';
+    history.replaceState(null, '');
+
+    // False if there is no way to, or if a reload has not helped already.
+    const isolateByReloading = async () =>
+    {
+        if (!navigator.serviceWorker || hasReloaded)
+            return false;
+
+        await navigator.serviceWorker.register('isolation.js');
+        await navigator.serviceWorker.ready;
+        history.replaceState('isolating', '');
+        location.reload();
+        return true;
+    };
+
     const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
 
     if (!adapter)
         return show('This game needs WebGPU, which this browser does not provide.\n'
                     + 'Try a recent desktop Chrome, Edge or Safari.', false);
+
+    // Threads need a cross-origin isolated page. Where the host does not send
+    // the headers for it, a service worker adds them from the next load on.
+    if (!globalThis.crossOriginIsolated)
+    {
+        const isReloading = await isolateByReloading().catch(error =>
+        {
+            console.error(error);
+            return false;
+        });
+
+        if (!isReloading)
+            show('This browser did not let the page use threads, which the game needs.\n'
+                 + 'A private window or blocked site data can be the reason.', false);
+
+        return;
+    }
 
     // eacp adds a canvas for the game's view beside the page's once the world is
     // built, and draws in animation frames: by the second, a picture is up.

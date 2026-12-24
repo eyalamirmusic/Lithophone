@@ -3,13 +3,14 @@
 // the flags eacp's launcher uses, and prints the page's console with real
 // seconds since the load. Plain node, no packages.
 //
-//   node web-page.mjs <directory> <out prefix> <at,at,...> <WxH> [--profile | --no-webgpu] [-- game args...]
+//   node web-page.mjs <directory> <out prefix> <at,at,...> <WxH> [--profile | --no-webgpu | --no-isolation] [-- game args...]
 //
 // Takes a picture at each time given, as <out prefix>-<at>.png, with the frame
 // rate, the length of the frames and the memory up to there, and stops after
 // the last. The query's arg values are the game's arguments: always pass --mute.
 // --profile prints the slowest functions (link with --profiling-funcs for their
-// names); --no-webgpu hides WebGPU from the page.
+// names); --no-webgpu hides WebGPU from the page; --no-isolation serves without
+// the headers threads need, as GitHub Pages does.
 
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -26,16 +27,33 @@ const [width, height] = size.split('x').map(Number);
 const sleep = seconds => new Promise(done => setTimeout(done, seconds * 1000));
 
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm'};
+
+// What a host has to have, under a path as on GitHub Pages; nothing else is served.
+const site = '/Lithophone/';
+const siteFiles = ['index.html', 'isolation.js', 'Lithophone.js', 'Lithophone.wasm'];
+const isolation = {
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp',
+};
+
 const server = http.createServer((request, response) =>
 {
-    const name = path.basename(new URL(request.url, 'http://x').pathname) || 'index.html';
-    const file = path.join(directory, name);
+    const {pathname} = new URL(request.url, 'http://x');
+    const name = pathname === site ? 'index.html' : pathname.replace(site, '');
 
-    if (!fs.existsSync(file))
+    if (!siteFiles.includes(name))
+    {
+        if (pathname !== '/favicon.ico')
+            print(`NOT FOUND ${pathname}`);
+
         return response.writeHead(404).end();
+    }
 
-    response.writeHead(200, {'Content-Type': types[path.extname(file)] ?? 'text/plain'});
-    fs.createReadStream(file).pipe(response);
+    response.writeHead(200, {
+        'Content-Type': types[path.extname(name)],
+        ...(rest[0] === '--no-isolation' ? {} : isolation),
+    });
+    fs.createReadStream(path.join(directory, name)).pipe(response);
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 
@@ -108,6 +126,9 @@ socket.addEventListener('message', event =>
         print(text.slice(0, 600));
     }
 
+    if (message.method === 'Page.frameNavigated')
+        print('loading the page');
+
     if (message.method === 'Runtime.exceptionThrown')
     {
         const details = message.params.exceptionDetails;
@@ -119,14 +140,8 @@ socket.addEventListener('message', event =>
 // Watches the page from inside: frames, the cover, the wasm's memory.
 const watcher = `
     globalThis.watch = {frames: [], covered: null, busiest: 0};
-    const grow = WebAssembly.instantiate;
-    const keep = result =>
-    {
-        const all = Object.values((result.instance ?? result).exports);
-        watch.memory = all.find(value => value instanceof WebAssembly.Memory);
-        return result;
-    };
-    WebAssembly.instantiate = (...args) => grow(...args).then(keep);
+    WebAssembly.Memory = new Proxy(WebAssembly.Memory, {
+        construct: (Memory, args) => watch.memory = new Memory(...args)});
     const tick = now =>
     {
         watch.frames.push(now);
@@ -165,7 +180,7 @@ try
     const query = gameArguments.map(arg => `arg=${encodeURIComponent(arg)}`).join('&');
     start = performance.now();
     await call('Page.navigate',
-               {url: `http://127.0.0.1:${server.address().port}/index.html?${query}`});
+               {url: `http://127.0.0.1:${server.address().port}${site}?${query}`});
 
     for (const at of times.split(',').map(Number))
     {
@@ -177,6 +192,7 @@ try
             const gaps = times.slice(1).map((time, i) => time - times[i]).sort((a, b) => a - b);
             watch.frames = watch.frames.slice(-1);
             return {
+                isIsolated: crossOriginIsolated,
                 isCovered: !document.getElementById('cover').classList.contains('gone'),
                 uncovered: watch.covered && (watch.covered / 1000).toFixed(2),
                 status: document.getElementById('status').textContent,
