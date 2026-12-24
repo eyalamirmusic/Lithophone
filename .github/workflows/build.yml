@@ -1,0 +1,212 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# CCACHE_DEPEND: ccache hashes the source and the include files the compiler's
+# own dependency output names instead of running the preprocessor a second time.
+# eacp's and MakeASound's CI run the same way.
+env:
+  CPM_SOURCE_CACHE: ${{ github.workspace }}/.cpm
+  CCACHE_DEPEND: '1'
+
+# A new push cancels the build jobs it supersedes. Concurrency is set per job so
+# that it never cancels a deployment halfway.
+jobs:
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    concurrency:
+      group: ${{ github.workflow }}-macos-${{ github.ref }}
+      cancel-in-progress: true
+
+    steps:
+      - uses: actions/checkout@v6
+
+      # NanoTest, and some of what the pinned libraries fetch themselves, follow
+      # main, and CPM never refetches a cached branch, so the key carries the
+      # commits those branches are at.
+      - name: CPM cache key
+        id: cpm
+        shell: bash
+        run: |
+          commits=""
+          for repo in NanoTest Miro ESIMD cpp_data_structures ResEmbed; do
+            commit=$(git ls-remote "https://github.com/eyalamirmusic/$repo" main | cut -c1-8)
+            commits="$commits-$commit"
+          done
+          echo "key=${commits#-}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the fetched dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cpm
+          key: cpm-macOS-${{ hashFiles('CMake/Find*.cmake') }}-${{ steps.cpm.outputs.key }}
+
+      # Every run saves, pull requests too: two lanes stay far inside the
+      # repository's 10 GB, and the eviction keeps each cache to what its build
+      # touched.
+      - name: Set up the compiler cache
+        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
+        with:
+          key: macos
+          max-size: 1G
+          evict-old-files: job
+
+      - name: Show the tools
+        run: |
+          xcodebuild -version
+          clang++ --version
+          cmake --version
+          ninja --version
+
+      - name: Configure
+        run: >
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release
+          -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: >
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -j 4 --timeout 300
+
+  # The web preset (Emscripten, WebGPU, Release). Emscripten is installed as
+  # eacp's own web lanes install it: emsdk at the release tag. Keep
+  # EMSCRIPTEN_VERSION and CCACHE_COMPILERCHECK in step with each other and with
+  # eacp's.
+  web:
+    name: Web Emscripten
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.workflow }}-web-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      CCACHE_COMPILERCHECK: string:emscripten-7.0.0
+      EMSCRIPTEN_VERSION: 7.0.0
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: CPM cache key
+        id: cpm
+        shell: bash
+        run: |
+          commits=""
+          for repo in Miro ESIMD cpp_data_structures ResEmbed; do
+            commit=$(git ls-remote "https://github.com/eyalamirmusic/$repo" main | cut -c1-8)
+            commits="$commits-$commit"
+          done
+          echo "key=${commits#-}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the fetched dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cpm
+          key: cpm-Web-${{ hashFiles('CMake/Find*.cmake') }}-${{ steps.cpm.outputs.key }}
+
+      # em++ is a script emsdk writes afresh on every run, so ccache's default
+      # compiler check, its modification time, would miss every object;
+      # CCACHE_COMPILERCHECK names the release instead.
+      - name: Set up the compiler cache
+        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
+        with:
+          key: web-emscripten
+          max-size: 1G
+          evict-old-files: job
+
+      - name: Set up node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - name: Install Ninja and Emscripten
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          git clone --depth 1 --branch "$EMSCRIPTEN_VERSION" https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install "$EMSCRIPTEN_VERSION"
+          "$HOME/emsdk/emsdk" activate "$EMSCRIPTEN_VERSION"
+          echo "EMSDK=$HOME/emsdk" >> "$GITHUB_ENV"
+          "$HOME/emsdk/upstream/emscripten/em++" --version
+          google-chrome --version
+
+      # The emdawnwebgpu port eacp's GPU module uses, fetched and built on first
+      # use; fixed per release, so keyed on the release alone.
+      - name: Cache the Emscripten ports
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: emscripten-ports-${{ env.EMSCRIPTEN_VERSION }}
+          path: |
+            ~/emsdk/upstream/emscripten/cache/ports
+            ~/emsdk/upstream/emscripten/cache/sysroot/lib/wasm32-emscripten/libemdawnwebgpu-*
+
+      - name: Configure
+        run: >
+          cmake --preset web -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build --preset web --target Lithophone
+
+      # The game's own page and the program, its wasm inside, plus the script
+      # eacp puts beside every web app.
+      - name: Gather the site
+        run: |
+          ls -l build-web/bin
+          mkdir site
+          cp build-web/bin/index.html build-web/bin/Lithophone.js \
+            build-web/bin/eacp-app.js site/
+          ls -l site
+
+      # PLACEHOLDER: run the game in headless Chrome here, before anything is
+      # uploaded, so that a page that does not run is never deployed. eacp's web
+      # lane does it with CMake/Web/Launch.mjs headless ... --webgpu --chrome
+      # "$(command -v google-chrome)". The command and what counts as a pass are
+      # still to be written; until then the step is skipped.
+      - name: Run the game in headless Chrome (placeholder)
+        if: false
+        run: exit 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lithophone-web
+          path: site
+          if-no-files-found: error
+
+      - if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/configure-pages@v6
+
+      - if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [macos, web]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
