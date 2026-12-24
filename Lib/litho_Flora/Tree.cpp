@@ -632,7 +632,8 @@ void addChimeTree(Content& content, const Settings& settings)
     finish(moss);
 
     auto& model = content.model;
-    wood.materialIndex = Kit::addMaterial(model, makeBark(1024, seed + 600));
+    wood.materialIndex =
+        Kit::addMaterial(model, makeBark(settings.barkTextureSize, seed + 600));
 
     auto mossColour = averageColour({moss});
     divideColour(moss, mossColour);

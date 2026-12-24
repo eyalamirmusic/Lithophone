@@ -13,7 +13,7 @@ Content build(const Settings& settings)
 {
     auto content = Content {};
     auto& model = content.model;
-    auto materials = addMaterials(model, settings.seed);
+    auto materials = addMaterials(model, settings.seed, settings.textureSize);
 
     auto stones = std::array<BuiltStone, Layout::stoneCount> {};
     auto pavements =
@@ -28,13 +28,16 @@ Content build(const Settings& settings)
             {
                 if (i == Layout::heartIndex)
                 {
-                    heart = buildHeart(materials, settings.seed);
+                    heart = buildHeart(
+                        materials, settings.seed, settings.occlusionRays);
                     continue;
                 }
 
                 auto place = (std::size_t) i;
-                stones[place] = buildSingingStone(
-                    Litho::stones()[place], materials, settings.seed);
+                stones[place] = buildSingingStone(Litho::stones()[place],
+                                                  materials,
+                                                  settings.seed,
+                                                  settings.occlusionRays);
                 pavements[place] =
                     makePavement(materials.glyphs[place],
                                  materials,

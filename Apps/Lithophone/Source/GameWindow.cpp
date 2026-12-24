@@ -44,6 +44,9 @@ GameWindow::GameWindow(const Options& options)
 
     Platform::prepareWindow(window, options);
 
+    if (options.log)
+        eacp::Console::print("GPU device: " + eacp::GPU::Device::shared().name());
+
     // Not counted in frames: a hidden window draws none.
     if (options.quitAfter > 0.0)
         quitTimer.emplace(

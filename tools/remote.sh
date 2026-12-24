@@ -3,6 +3,8 @@
 #   tools/remote.sh sync
 #   tools/remote.sh build [target...]
 #   tools/remote.sh web-build
+#   tools/remote.sh web-run [launcher options...] [-- game args...]
+#   tools/remote.sh web-page <shot name> <seconds,seconds...> [WxH [--profile] [-- game args...]]
 #   tools/remote.sh test <target> [args...]
 #   tools/remote.sh shot <target> <local.png> [preview args...]
 #   tools/remote.sh exec <target> [args...]
@@ -15,7 +17,7 @@ lock="/tmp/lithophone-remote.lock"
 
 usage()
 {
-    sed -n '2,8p' "$root/tools/remote.sh" | cut -c3-
+    sed -n '2,10p' "$root/tools/remote.sh" | cut -c3-
     exit 2
 }
 
@@ -48,6 +50,12 @@ build()
     on_studio "tools/studio-build.sh $(quoted "$@")"
 }
 
+web_build()
+{
+    sync_sources
+    on_studio "tools/studio-build.sh --web Lithophone"
+}
+
 binary_of()
 {
     echo "if [[ -d build/bin/$1.app ]]; then bin=build/bin/$1.app/Contents/MacOS/$1; else bin=build/bin/$1; fi"
@@ -65,8 +73,28 @@ case "$command" in
         build "$@"
         ;;
     web-build)
-        sync_sources
-        on_studio "tools/studio-build.sh --web Lithophone && ls -l build-web/bin/*.html build-web/bin/*.js \$(ls build-web/bin/*.wasm 2> /dev/null) | awk '{ printf \"%10.2f MB  %s\\n\", \$5 / 1048576, \$NF }'"
+        web_build
+        on_studio "ls -l build-web/bin/*.html build-web/bin/*.js \$(ls build-web/bin/*.wasm 2> /dev/null) | awk '{ printf \"%10.2f MB  %s\\n\", \$5 / 1048576, \$NF }'"
+        ;;
+    web-run)
+        web_build
+        on_studio "tools/studio-web-run.sh $(quoted "$@")"
+        ;;
+    web-page)
+        [[ $# -ge 2 ]] || usage
+        out="$1"
+        times="$2"
+        size="${3:-1600x900}"
+        shift $(($# < 3 ? $# : 3))
+        web_build
+        code=0
+        on_studio "mkdir -p shots; \$(command -v node || echo /opt/homebrew/bin/node) tools/web-page.mjs build-web/bin shots/$out $times $size $(quoted "$@")" || code=$?
+
+        for at in ${times//,/ }; do
+            scp -q "$host:$remote/shots/$out-$at.png" "$root/shots/" && echo "$root/shots/$out-$at.png"
+        done
+
+        exit "$code"
         ;;
     test)
         [[ $# -ge 1 ]] || usage

@@ -21,6 +21,9 @@ struct Settings
     // Scales how many of everything but the tree there are; 1 is the full
     // budget.
     float density = 1.f;
+
+    // Pixels along a side of the tree's bark, a power of two.
+    int barkTextureSize = 1024;
 };
 
 // The trunk, for a collider.

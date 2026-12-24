@@ -318,7 +318,9 @@ Kit::Primitive makeCrown(int material, float top, std::uint32_t seed)
 }
 } // namespace
 
-BuiltHeart buildHeart(const StoneMaterials& materials, std::uint32_t seed)
+BuiltHeart buildHeart(const StoneMaterials& materials,
+                      std::uint32_t seed,
+                      int occlusionRays)
 {
     auto& info = Litho::heart();
     auto pattern = Distance {heartPattern};
@@ -428,7 +430,8 @@ BuiltHeart buildHeart(const StoneMaterials& materials, std::uint32_t seed)
             auto tone = 1.05f + 0.35f * drift;
             return Vec3 {tone, tone, tone};
         },
-        plinthTop);
+        plinthTop,
+        occlusionRays);
 
     auto result = BuiltHeart {};
     result.primitives.add(extractRegions(skin, sheet, {0}, materials.heart));

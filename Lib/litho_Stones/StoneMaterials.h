@@ -29,5 +29,6 @@ struct StoneMaterials
 // The height up to which the mossy tiles reach.
 inline constexpr float mossHeight = 1.f;
 
-StoneMaterials addMaterials(Kit::Model& model, std::uint32_t seed);
+StoneMaterials
+    addMaterials(Kit::Model& model, std::uint32_t seed, int textureSize);
 } // namespace Litho::Stones

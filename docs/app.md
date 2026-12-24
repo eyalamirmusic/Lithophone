@@ -99,6 +99,21 @@ and `EACP_HEADLESS=1`, copies the picture back, and prints the last 20 lines of 
 - To isolate a problem: `--no-effects`, `--no-hud`, `--quality low`, `--plants 0`,
   `--render-scale 1`, `--visit pool|chimes` (with `--autoplay`), `--physics-report`.
 
+## In a browser
+
+Both commands build first and use headless Chrome on the build box, with no sound.
+
+    # The log with real seconds, and exit code 1 if WebGPU complained or was missing
+    tools/remote.sh web-run --timeout 200 -- --autoplay --log --quit-after 75
+
+    # index.html as published: pictures, frame rate, memory, when the cover went
+    tools/remote.sh web-page web 10,25 1600x900 -- --autoplay --log --mute
+
+- The level is built on the page's one thread, so its cost is the loading time.
+  `Level.cpp`'s `Budget` for `Quality::Web` is where to cut it. `web-page ... --profile`
+  lists the slowest functions; for their names, link with `--profiling-funcs`.
+- `web-page ... --no-webgpu` shows what a browser without WebGPU gets.
+
 ## Rules that have bitten people
 
 - **Never open a window or an audio device on the build box.** It is someone's desktop.

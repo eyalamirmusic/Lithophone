@@ -18,6 +18,12 @@ using EACPModels::Model;
 struct Settings
 {
     std::uint32_t seed = 1;
+
+    // Pixels along a side of the stones' tiles, a power of two.
+    int textureSize = 1024;
+
+    // Per vertex of the singing stones and the Heart: most of the time they take.
+    int occlusionRays = 40;
 };
 
 // Node "stone.<index>", placed at basePosition and turned by yaw about +Y; the

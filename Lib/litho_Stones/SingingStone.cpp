@@ -305,10 +305,14 @@ std::vector<Vec3> hullAround(const Kit::Primitive& mesh, int directions)
 
 void shade(Kit::Primitive& skin,
            const std::function<Vec3(const Kit::Vertex&)>& tint,
-           float ground)
+           float ground,
+           int rays)
 {
-    auto open = Kit::measureOcclusion(
-        skin, {.rays = 40, .distance = 0.35f, .ground = true, .groundHeight = ground});
+    auto open = Kit::measureOcclusion(skin,
+                                      {.rays = rays,
+                                       .distance = 0.35f,
+                                       .ground = true,
+                                       .groundHeight = ground});
 
     for (auto i = 0; i < skin.vertices.size(); ++i)
     {
@@ -320,7 +324,8 @@ void shade(Kit::Primitive& skin,
 
 BuiltStone buildSingingStone(const StoneInfo& info,
                              const StoneMaterials& materials,
-                             std::uint32_t seed)
+                             std::uint32_t seed,
+                             int occlusionRays)
 {
     seed = hash(info.index, 31, seed);
     auto shape = shapeOf(info.index);
@@ -500,7 +505,8 @@ BuiltStone buildSingingStone(const StoneInfo& info,
             auto tone = 1.f + 0.35f * drift - 0.3f * saturate(streak) + 0.16f * bleach;
             return shape.tint * tone;
         },
-        0.f);
+        0.f,
+        occlusionRays);
 
     auto result = BuiltStone {};
     auto add = [&](const std::vector<int>& regions, int material)

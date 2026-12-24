@@ -27,16 +27,23 @@ struct Budget
     float plantDensity;
     float groundDetail = 1.f;
     int pipTextureSize = Character::Settings {}.textureSize;
+    int stoneTextureSize = Stones::Settings {}.textureSize;
+    int stoneOcclusionRays = Stones::Settings {}.occlusionRays;
+    int barkTextureSize = Flora::Settings {}.barkTextureSize;
 };
 
 Budget budgetFor(Render::Quality quality)
 {
     switch (quality)
     {
+        // A browser builds it all on one thread.
         case Render::Quality::Web:
             return {.plantDensity = 0.5f,
                     .groundDetail = 0.5f,
-                    .pipTextureSize = 512};
+                    .pipTextureSize = 512,
+                    .stoneTextureSize = 512,
+                    .stoneOcclusionRays = 16,
+                    .barkTextureSize = 512};
         case Render::Quality::Low:
             return {.plantDensity = 0.55f};
         case Render::Quality::Medium:
@@ -81,11 +88,13 @@ std::vector<Vec3> drumHull(float radius, float height)
 
 // The stones, the Heart and the loose rocks; as the ground, the same whatever the
 // melody.
-Model makeInstruments(PhysicsSetup& setup,
+Model makeInstruments(const Budget& budget,
+                      PhysicsSetup& setup,
                       Landmarks& marks,
                       std::vector<Camera::Obstacle>& obstacles)
 {
-    auto content = Stones::build({});
+    auto content = Stones::build({.textureSize = budget.stoneTextureSize,
+                                  .occlusionRays = budget.stoneOcclusionRays});
 
     for (auto& stone: content.stones)
     {
@@ -149,9 +158,10 @@ StaticCollider trunkOf(const Flora::TreeDesc& tree)
 
 // Everything that grows, and the chimes in their tree: the same whatever the
 // melody.
-Model makePlants(float density, PhysicsSetup& setup)
+Model makePlants(const Budget& budget, PhysicsSetup& setup)
 {
-    auto plants = Flora::build({.density = density});
+    auto plants = Flora::build({.density = budget.plantDensity,
+                                .barkTextureSize = budget.barkTextureSize});
     setup.solids.push_back(trunkOf(plants.tree));
 
     for (const auto& chime: plants.chimes)
@@ -169,10 +179,11 @@ Model makePlants(float density, PhysicsSetup& setup)
 Level::Level(Render::Quality quality, std::optional<float> plantDensity)
 {
     auto budget = budgetFor(quality);
+    budget.plantDensity = plantDensity.value_or(budget.plantDensity);
     assembled.add(makeGround(budget.groundDetail, setup));
-    assembled.add(makeInstruments(setup, marks, obstacles));
+    assembled.add(makeInstruments(budget, setup, marks, obstacles));
     assembled.add(makePip(budget.pipTextureSize));
-    assembled.add(makePlants(plantDensity.value_or(budget.plantDensity), setup));
+    assembled.add(makePlants(budget, setup));
     assembled.upload();
 }
 } // namespace Litho

@@ -10,8 +10,6 @@ namespace
 {
 using namespace Kit;
 
-constexpr auto tileSize = 1024;
-
 struct Growth
 {
     Field moss;
@@ -29,9 +27,8 @@ struct Bedrock
     Field crust;
 };
 
-Bedrock makeBedrock(std::uint32_t seed)
+Bedrock makeBedrock(int size, std::uint32_t seed)
 {
-    auto size = tileSize;
     auto rock = Bedrock {};
     rock.broad = fbm(size, {.cells = 4, .octaves = 7, .gain = 0.55f, .seed = seed + 1});
     rock.stain = fbm(size, {.cells = 3, .octaves = 6, .gain = 0.6f, .seed = seed + 2});
@@ -107,9 +104,8 @@ void paint(Surface& surface, const Bedrock& rock, float lichenShare)
                              rock.crust);
 }
 
-Surface makeRough(const Bedrock& rock, std::uint32_t seed)
+Surface makeRough(int size, const Bedrock& rock, std::uint32_t seed)
 {
-    auto size = tileSize;
     auto wander = NoiseShape {.cells = 7, .octaves = 5, .gain = 0.55f, .seed = seed + 11};
 
     // Conchoidal scars: plates broken off at different depths, then cracks.
@@ -159,9 +155,8 @@ Surface makeRough(const Bedrock& rock, std::uint32_t seed)
     return surface;
 }
 
-Surface makeDressed(const Bedrock& rock, std::uint32_t seed)
+Surface makeDressed(int size, const Bedrock& rock, std::uint32_t seed)
 {
-    auto size = tileSize;
 
     // The mason's strokes: slanting rows, reworked once the other way.
     auto strokes = scratches(size,
@@ -216,9 +211,8 @@ Surface makeDressed(const Bedrock& rock, std::uint32_t seed)
 
 // Once across the disc: polished in the middle by a thousand strikes, bruised
 // there too, grimy toward the rim.
-Surface makeBoss(std::uint32_t seed)
+Surface makeBoss(int size, std::uint32_t seed)
 {
-    auto size = tileSize / 2;
     auto cloud = fbm(size, {.cells = 3, .octaves = 6, .gain = 0.6f, .seed = seed + 81});
     auto grain = fbm(size, {.cells = 70, .octaves = 3, .gain = 0.7f, .seed = seed + 82});
     auto bruises = scatter(size,
@@ -294,9 +288,8 @@ Surface makeBoss(std::uint32_t seed)
 
 // Moss from the bottom of the tile,thinning to none at the top row, so that
 // the tile above can be the bare one.
-Surface overgrown(const Surface& bare, float amount, std::uint32_t seed)
+Surface overgrown(int size, const Surface& bare, float amount, std::uint32_t seed)
 {
-    auto size = tileSize;
     auto drift = fbm(size, {.cells = 4, .octaves = 7, .gain = 0.6f, .seed = seed + 31});
     auto fuzz = fbm(size, {.cells = 85, .octaves = 3, .seed = seed + 32});
     auto hollows = curvature(bare.height, 0.02f, 5.f);
@@ -352,9 +345,8 @@ Surface overgrown(const Surface& bare, float amount, std::uint32_t seed)
 }
 
 // Pale, warm slabs, dished and scuffed by feet.
-Surface makePaving(std::uint32_t seed)
+Surface makePaving(int size, std::uint32_t seed)
 {
-    auto size = tileSize;
     auto broad = fbm(size, {.cells = 3, .octaves = 7, .gain = 0.58f, .seed = seed + 41});
     auto grain = fbm(size, {.cells = 150, .octaves = 3, .gain = 0.7f, .seed = seed + 42});
     auto pits = scatter(size,
@@ -414,9 +406,8 @@ Surface makePaving(std::uint32_t seed)
 }
 
 // Earth and moss between the slabs.
-Surface makeBed(std::uint32_t seed)
+Surface makeBed(int size, std::uint32_t seed)
 {
-    auto size = tileSize / 2;
     auto lumps = fbm(size, {.cells = 14, .octaves = 5, .gain = 0.6f, .seed = seed + 51});
     auto fuzz = fbm(size, {.cells = 70, .octaves = 3, .seed = seed + 52});
     auto drift = fbm(size, {.cells = 5, .octaves = 4, .seed = seed + 53});
@@ -445,9 +436,8 @@ Surface makeBed(std::uint32_t seed)
 }
 
 // Near-black polished stone with pale mineral veins that fork.
-Surface makeHeartStone(std::uint32_t seed)
+Surface makeHeartStone(int size, std::uint32_t seed)
 {
-    auto size = tileSize;
     auto wander = NoiseShape {.cells = 4, .octaves = 7, .gain = 0.6f, .seed = seed + 61};
     auto vein = [&](int cells, float width, float thinnest, std::uint32_t salt)
     {
@@ -570,13 +560,14 @@ Material inlay(const std::string& name, const Vec3& colour, float strength)
 }
 } // namespace
 
-StoneMaterials addMaterials(Kit::Model& model, std::uint32_t seed)
+StoneMaterials addMaterials(Kit::Model& model, std::uint32_t seed, int textureSize)
 {
     seed = seed * 7919U;
+    auto size = textureSize;
     auto result = StoneMaterials {};
-    auto rock = makeBedrock(seed);
-    auto rough = makeRough(rock, seed);
-    auto dressed = makeDressed(rock, seed);
+    auto rock = makeBedrock(size, seed);
+    auto rough = makeRough(size, rock, seed);
+    auto dressed = makeDressed(size, rock, seed);
 
     auto named = [&](const Surface& surface, const std::string& name)
     {
@@ -606,11 +597,13 @@ StoneMaterials addMaterials(Kit::Model& model, std::uint32_t seed)
 
     result.body = Kit::addMaterial(model, named(rough, "stone.body"));
     result.front = Kit::addMaterial(model, named(dressed, "stone.front"));
-    result.bodyMoss = addClamped(named(overgrown(rough, 1.15f, seed), "stone.body.moss"));
+    result.bodyMoss =
+        addClamped(named(overgrown(size, rough, 1.15f, seed), "stone.body.moss"));
     result.frontMoss =
-        addClamped(named(overgrown(dressed, 0.85f, seed), "stone.front.moss"));
+        addClamped(named(overgrown(size, dressed, 0.85f, seed), "stone.front.moss"));
 
-    result.boss = Kit::addMaterial(model, named(makeBoss(seed), "stone.boss"));
+    result.boss =
+        Kit::addMaterial(model, named(makeBoss(size / 2, seed), "stone.boss"));
 
     auto loose = model.materials[result.body];
     loose.name = "rock.loose";
@@ -618,10 +611,12 @@ StoneMaterials addMaterials(Kit::Model& model, std::uint32_t seed)
     Kit::setTextureScale(loose, 2.f);
     result.rock = Kit::addMaterial(model, loose);
 
-    result.flagstone = Kit::addMaterial(model, named(makePaving(seed), "flagstone"));
-    result.bed = Kit::addMaterial(model, named(makeBed(seed), "flagstone.bed"));
+    result.flagstone =
+        Kit::addMaterial(model, named(makePaving(size, seed), "flagstone"));
+    result.bed =
+        Kit::addMaterial(model, named(makeBed(size / 2, seed), "flagstone.bed"));
 
-    auto heartStone = named(makeHeartStone(seed), "heart.body");
+    auto heartStone = named(makeHeartStone(size, seed), "heart.body");
     heartStone.material.clearcoat =
         EACPModels::ClearcoatLayer {.factor = 0.5f, .roughnessFactor = 0.1f};
     result.heart = Kit::addMaterial(model, heartStone);

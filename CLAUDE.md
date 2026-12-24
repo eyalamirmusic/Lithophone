@@ -21,6 +21,8 @@ and builds there. Calls queue behind a lock, so agents can run it at the same ti
     tools/remote.sh shot Lithophone shots/app.png --autoplay --at 60 --log   # the game
     tools/remote.sh exec <target> [args...]           # build, run, last 40 lines
     tools/remote.sh web-build                         # the game for browsers, build-web/bin
+    tools/remote.sh web-run -- --autoplay --log --quit-after 30     # its log, headless
+    tools/remote.sh web-page web 10,25 1600x900 -- --autoplay --mute   # shots/web-10.png...
     tools/remote.sh sync
 
 - Name your own targets; a plain `build` fails when anyone's module is broken.

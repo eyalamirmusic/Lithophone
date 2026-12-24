@@ -11,5 +11,7 @@ struct BuiltHeart
     HeartDesc desc;
 };
 
-BuiltHeart buildHeart(const StoneMaterials& materials, std::uint32_t seed);
+BuiltHeart buildHeart(const StoneMaterials& materials,
+                      std::uint32_t seed,
+                      int occlusionRays);
 } // namespace Litho::Stones
