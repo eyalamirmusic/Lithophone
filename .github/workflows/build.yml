@@ -34,9 +34,10 @@ jobs:
       # commits those branches are at.
       - name: CPM cache key
         id: cpm
+        shell: bash
         run: |
           commits=""
-          for repo in NanoTest Miro ESIMD EADataStructures ResEmbed; do
+          for repo in NanoTest Miro ESIMD cpp_data_structures ResEmbed; do
             commit=$(git ls-remote "https://github.com/eyalamirmusic/$repo" main | cut -c1-8)
             commits="$commits-$commit"
           done
@@ -99,9 +100,10 @@ jobs:
 
       - name: CPM cache key
         id: cpm
+        shell: bash
         run: |
           commits=""
-          for repo in Miro ESIMD EADataStructures ResEmbed; do
+          for repo in Miro ESIMD cpp_data_structures ResEmbed; do
             commit=$(git ls-remote "https://github.com/eyalamirmusic/$repo" main | cut -c1-8)
             commits="$commits-$commit"
           done

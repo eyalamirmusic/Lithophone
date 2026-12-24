@@ -171,6 +171,17 @@ Nobody has yet tried the following, so check these first:
 - sound through a live audio device;
 - any machine other than the Mac Studio it was built on.
 
+## Continuous integration
+
+`.github/workflows/build.yml` runs on every pull request and every push to `main`:
+
+- **macOS** builds everything in Release and runs all the test suites.
+- **Web Emscripten** builds the game for browsers with the `web` preset and keeps the
+  page as the `lithophone-web` artifact of the run. It does not open the page yet.
+- **Deploy to GitHub Pages** runs on pushes to `main` alone, once both builds pass, and
+  publishes that page. It needs Pages switched on for the repository, with GitHub Actions
+  as its source.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
