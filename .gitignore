@@ -1,0 +1,6 @@
+build*/
+cmake-build-*/
+shots/
+dist/
+.DS_Store
+.idea/
