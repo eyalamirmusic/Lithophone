@@ -159,14 +159,14 @@ jobs:
       - name: Build
         run: cmake --build --preset web --target Lithophone
 
-      # The game's own page and the program, its wasm inside, plus the script
-      # eacp puts beside every web app.
+      # The game's own page, the service worker that lets it use threads on
+      # GitHub Pages, and the program.
       - name: Gather the site
         run: |
           ls -l build-web/bin
           mkdir site
-          cp build-web/bin/index.html build-web/bin/Lithophone.js \
-            build-web/bin/eacp-app.js site/
+          cp build-web/bin/index.html build-web/bin/isolation.js \
+            build-web/bin/Lithophone.js build-web/bin/Lithophone.wasm site/
           ls -l site
 
       # PLACEHOLDER: run the game in headless Chrome here, before anything is
