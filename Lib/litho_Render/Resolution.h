@@ -11,6 +11,10 @@ namespace Litho::Render
 {
 enum class Quality
 {
+    // A browser's: Low with lighter shadows, shafts and ripples, fewer pixels,
+    // half the plants and smaller textures.
+    Web,
+
     // No ray tracing: comfortable on an older Apple-silicon laptop.
     Low,
 
@@ -20,6 +24,11 @@ enum class Quality
     // Ray-traced reflections and ambient occlusion.
     High
 };
+
+constexpr bool tracesReflections(Quality quality)
+{
+    return quality == Quality::Medium || quality == Quality::High;
+}
 
 // By the graphics processor's name (GPU::Device::name()); High for one unknown.
 Quality qualityForDevice(std::string_view name);

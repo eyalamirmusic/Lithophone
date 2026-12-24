@@ -8,9 +8,10 @@ namespace Litho::Look
 namespace
 {
 template <typename T>
-T byQuality(Quality quality, T low, T medium, T high)
+T byQuality(Quality quality, T web, T low, T medium, T high)
 {
-    return quality == Quality::Low      ? low
+    return quality == Quality::Web      ? web
+           : quality == Quality::Low    ? low
            : quality == Quality::Medium ? medium
                                         : high;
 }
@@ -123,10 +124,10 @@ Blocks::LightShaftSettings shaftsAt(float dawn, Quality quality)
     shafts.enabled = true;
     shafts.density = density.at(dawn);
     shafts.anisotropy = 0.45f;
-    shafts.steps = byQuality(quality, 14, 20, 24);
+    shafts.steps = byQuality(quality, 10, 14, 20, 24);
     shafts.smooth = true;
-    shafts.resolutionScale = byQuality(quality, 0.25f, 0.33f, 0.33f);
-    shafts.maxDistance = 60.f;
+    shafts.resolutionScale = byQuality(quality, 0.25f, 0.25f, 0.33f, 0.33f);
+    shafts.maxDistance = byQuality(quality, 45.f, 60.f, 60.f, 60.f);
     shafts.intensity = intensity.at(dawn);
     return shafts;
 }
@@ -135,15 +136,17 @@ EACPModels::Render::ShadowSettings shadowsFor(Quality quality)
 {
     auto shadows = EACPModels::Render::ShadowSettings {};
     shadows.enabled = true;
-    shadows.directionalMapSize = byQuality(quality, 1536, 2048, 3072);
-    shadows.pointMapSize = byQuality(quality, 256, 256, 512);
-    shadows.maxDistance = 75.f;
+    shadows.cascadeCount = byQuality(quality, 3, 4, 4, 4);
+    shadows.directionalMapSize = byQuality(quality, 1024, 1536, 2048, 3072);
+    shadows.pointMapSize = byQuality(quality, 256, 256, 256, 512);
+    shadows.pointFacesPerFrame = byQuality(quality, 2, 6, 6, 6);
+    shadows.maxDistance = byQuality(quality, 60.f, 75.f, 75.f, 75.f);
 
     // Grass this small in a far cascade only shimmers.
     shadows.minCasterTexels = 3.f;
     shadows.splitBlend = 0.8f;
     shadows.filterStep = 1.25f;
-    shadows.farCascadeInterval = byQuality(quality, 4, 3, 3);
+    shadows.farCascadeInterval = byQuality(quality, 4, 4, 3, 3);
     return shadows;
 }
 
@@ -157,7 +160,7 @@ Blocks::BloomSettings bloomAt(float dawn, Quality quality)
     bloom.intensity = intensity.at(dawn);
     bloom.threshold = threshold.at(dawn);
     bloom.softKnee = 0.6f;
-    bloom.mipCount = byQuality(quality, 5, 7, 7);
+    bloom.mipCount = byQuality(quality, 4, 5, 7, 7);
     return bloom;
 }
 
@@ -253,7 +256,7 @@ Frame at(float dawn, Quality quality)
     frame.antialiasing.sharpness = 0.35f;
     frame.wind = windAt(t);
     frame.water = waterAt(t);
-    frame.tracesReflections = quality != Quality::Low;
+    frame.tracesReflections = byQuality(quality, false, false, true, true);
     frame.tracesOcclusion = quality == Quality::High;
     frame.stars = starVisibility(t);
     frame.aurora = aurora.at(t);

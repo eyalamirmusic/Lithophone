@@ -9,7 +9,8 @@ and parsed in `Main.cpp`.
 | File | What it is |
 |---|---|
 | `Main.cpp`, `Options.h` | Command line; chooses between a capture (`--out`) and a window |
-| `GameWindow` | The window, full screen, mouse lock, quit, `--quit-after` |
+| `GameWindow` | The window, full screen, quit, `--quit-after` |
+| `Platform.h`, `MouseLock.h` | What a browser does differently: start-up options, quality, menu, Escape, pointer lock. One of `-Native.cpp` and `-Web.cpp` is built |
 | `GameView` | Turns real time into fixed steps and draws between them; `skipAhead` steps without drawing |
 | `App` | Owns all the parts and defines the order of one step |
 | `Step.h` | The step: 120 per second |

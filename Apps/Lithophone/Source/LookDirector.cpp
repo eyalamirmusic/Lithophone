@@ -25,7 +25,8 @@ Look::Quality lookQuality(Render::Quality quality)
 {
     return quality == Render::Quality::High     ? Look::Quality::High
            : quality == Render::Quality::Medium ? Look::Quality::Medium
-                                                : Look::Quality::Low;
+           : quality == Render::Quality::Low    ? Look::Quality::Low
+                                                : Look::Quality::Web;
 }
 
 float luminance(const Vec3& colour)

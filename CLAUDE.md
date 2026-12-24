@@ -20,6 +20,7 @@ and builds there. Calls queue behind a lock, so agents can run it at the same ti
     tools/remote.sh shot litho_World_preview shots/world.png [preview args...]
     tools/remote.sh shot Lithophone shots/app.png --autoplay --at 60 --log   # the game
     tools/remote.sh exec <target> [args...]           # build, run, last 40 lines
+    tools/remote.sh web-build                         # the game for browsers, build-web/bin
     tools/remote.sh sync
 
 - Name your own targets; a plain `build` fails when anyone's module is broken.
@@ -88,4 +89,5 @@ Flags: `--size WxH` (1600x900), `--frames N` (64), `--time seconds`, `--cam x,y,
 
 - `.clang-format` rules: Allman braces, 85 columns, 4 spaces.
 - `auto` for local variables. Name things well; comments are rare.
-- No `#if` platform blocks in shared files.
+- No `#if` platform blocks in shared files: `<File>-Web.cpp` is built for browsers alone,
+  `<File>-Native.cpp` everywhere else.

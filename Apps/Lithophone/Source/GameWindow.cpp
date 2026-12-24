@@ -1,5 +1,7 @@
 #include "GameWindow.h"
 
+#include "Platform.h"
+
 #include <EACPModelsRender/Capture/Still.h>
 
 #include <cmath>
@@ -8,12 +10,10 @@ namespace Litho
 {
 namespace
 {
-constexpr auto title = "Lithophone";
-
 eacp::Graphics::WindowOptions windowOptions(const Options& options)
 {
     auto result = eacp::Graphics::WindowOptions {};
-    result.title = title;
+    result.title = "Lithophone";
     result.backgroundColor = eacp::Graphics::Color {0.f, 0.f, 0.f};
     result.minWidth = 640;
     result.minHeight = 360;
@@ -35,19 +35,14 @@ GameWindow::GameWindow(const Options& options)
     , view(app)
     , window(view, windowOptions(options))
     , controls(window, view)
+    , mouseLock(window)
 {
     view.readControls = [this](float seconds) { return readControls(seconds); };
     view.keepsTiming = printsTiming;
     view.tallestDrawable = options.renderHeight.value_or(
         Render::defaultDrawableHeight(options.quality));
 
-    // Without it Cmd+Q does nothing.
-    auto menuBar = eacp::Graphics::MenuBar {};
-    menuBar.add(eacp::Graphics::standardApplicationMenu(title));
-    eacp::Graphics::setApplicationMenuBar(menuBar, window);
-
-    if (!options.windowed)
-        window.setFullScreen(true);
+    Platform::prepareWindow(window, options);
 
     // Not counted in frames: a hidden window draws none.
     if (options.quitAfter > 0.0)
@@ -66,29 +61,14 @@ Controls GameWindow::readControls(float seconds)
 {
     auto result = controls.read(seconds);
 
-    if (result.quit)
+    if (result.quit && Platform::quitsOnEscape())
         eacp::Apps::quit();
 
     if (result.toggleFullscreen)
         window.setFullScreen(!window.isFullScreen());
 
     // A bot has no use for the mouse, and its owner may.
-    lockMouse(!app.isOnTitle() && !isPlayedByBot);
+    mouseLock.update(!app.isOnTitle() && !isPlayedByBot, result, seconds);
     return result;
-}
-
-void GameWindow::lockMouse(bool shouldLock)
-{
-    auto size = window.getSize();
-
-    // Locking puts the pointer in the middle of the window. After a resize it may
-    // be outside, where a click goes to another app.
-    if (window.isMouseLocked() && (size.x != lockedSize.x || size.y != lockedSize.y))
-        window.setMouseLocked(false);
-
-    if (window.isMouseLocked() != shouldLock)
-        window.setMouseLocked(shouldLock);
-
-    lockedSize = size;
 }
 } // namespace Litho

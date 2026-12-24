@@ -2,6 +2,7 @@
 
 #include "Controls.h"
 #include "GameView.h"
+#include "MouseLock.h"
 
 #include <eacp/Core/Threads/Timer.h>
 #include <eacp/Graphics/Graphics.h>
@@ -19,7 +20,6 @@ public:
 
 private:
     Controls readControls(float seconds);
-    void lockMouse(bool shouldLock);
 
     bool isPlayedByBot = false;
     bool printsTiming = false;
@@ -30,8 +30,8 @@ private:
     GameView view;
     eacp::Graphics::Window window;
     ControlsReader controls;
+    MouseLock mouseLock;
 
-    eacp::Graphics::Point lockedSize;
     std::optional<eacp::Threads::Timer> quitTimer;
 };
 } // namespace Litho

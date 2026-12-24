@@ -12,6 +12,9 @@ namespace Blocks = EACPModels::Blocks;
 
 enum class Quality
 {
+    // Smaller and fewer shadow maps, a shorter reach and coarser shafts than Low.
+    Web,
+
     Low,
 
     // Ray-traced reflections; shadows between the other two's.

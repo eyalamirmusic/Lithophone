@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
 # Runs on the Mac Studio, called by tools/remote.sh: configures when needed,
 # builds the named targets (all if none) and prints only what matters.
+# With --web first it does so for the web preset, in build-web.
 set -uo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 build="$root/build"
+web=""
+
+if [[ "${1:-}" == "--web" ]]; then
+    web=1
+    build="$root/build-web"
+    shift
+fi
+
 log="$build/last-build.log"
 mkdir -p "$build"
 
@@ -40,8 +49,14 @@ finish()
     exit "$code"
 }
 
-if [[ ! -f "$build/build.ninja" ]]; then
-    launchers=()
+configure()
+{
+    if [[ -n "$web" ]]; then
+        (cd "$root" && cmake --preset web "-DCPM_SOURCE_CACHE=$HOME/.cache/CPM")
+        return
+    fi
+
+    local launchers=()
 
     if command -v ccache > /dev/null; then
         for lang in C CXX OBJC OBJCXX; do
@@ -51,7 +66,11 @@ if [[ ! -f "$build/build.ninja" ]]; then
 
     cmake -S "$root" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         "-DCPM_SOURCE_CACHE=$HOME/.cache/CPM" \
-        ${launchers[@]+"${launchers[@]}"} > "$log" 2>&1 || finish 1
+        ${launchers[@]+"${launchers[@]}"}
+}
+
+if [[ ! -f "$build/build.ninja" ]]; then
+    configure > "$log" 2>&1 || finish 1
 fi
 
 # -k 0: one broken file must not stop the rest of the named targets.

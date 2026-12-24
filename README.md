@@ -64,11 +64,11 @@ the game starts in full screen, with sound.
 
 **Quality and resolution**
 
-- `--quality low|medium|high`: chosen from the GPU's name by default. Medium adds
+- `--quality web|low|medium|high`: chosen from the GPU's name by default. Medium adds
   ray-traced reflections, high also ray-traced ambient occlusion, where the device
-  affords them.
+  affords them. Web, the lightest, is what a browser gets.
 - `--render-height N`: the tallest drawable of a window in pixels, 0 for no limit. The
-  default is 1080 on low, 1440 otherwise.
+  default is 1080 on web and low, 1440 otherwise.
 - `--render-scale S`: holds the scene at this share of the drawable's sides, 0.25 to 1.
 - `--no-dynamic-resolution`: stops the scene's scale from following the GPU time.
 
@@ -170,6 +170,17 @@ Nobody has yet tried the following, so check these first:
 - a person playing, with keyboard and mouse or with a gamepad;
 - sound through a live audio device;
 - any machine other than the Mac Studio it was built on.
+
+## Continuous integration
+
+`.github/workflows/build.yml` runs on every pull request and every push to `main`:
+
+- **macOS** builds everything in Release and runs all the test suites.
+- **Web Emscripten** builds the game for browsers with the `web` preset and keeps the
+  page as the `lithophone-web` artifact of the run. It does not open the page yet.
+- **Deploy to GitHub Pages** runs on pushes to `main` alone, once both builds pass, and
+  publishes that page. It needs Pages switched on for the repository, with GitHub Actions
+  as its source.
 
 ## License
 

@@ -125,6 +125,17 @@ auto tSceneScale = test("Render/smallDrawablesAreDrawnInFull") = []
     check(startingSceneScale(Quality::Low, 4000) == smallestSceneScale);
 };
 
+auto tWeb = test("Render/aBrowserDrawsFewerPixelsAndTracesNoRays") = []
+{
+    auto height = defaultDrawableHeight(Quality::Web);
+    check(startingSceneScale(Quality::Web, height)
+          < startingSceneScale(Quality::Low, height));
+    check(!tracesReflections(Quality::Web));
+    check(!tracesReflections(Quality::Low));
+    check(tracesReflections(Quality::Medium));
+    check(tracesReflections(Quality::High));
+};
+
 // Else the water ends in a straight line in front of its shore.
 auto tPoolReach = test("Render/poolEndsBehindItsShore") = []
 {
