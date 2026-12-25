@@ -141,8 +141,11 @@ auto tSwitching = test("Camera/modeAndFocusChangesAreSmooth") = []
         for (auto i = 0; i < framesIn(150.f); ++i)
         {
             if (i % framesIn(2.7f) == framesIn(1.f))
-                rig.setMode(modes[(std::size_t) random.range(0.f, 4.999f)],
-                            random.range(2.f, 5.f));
+            {
+                auto mode = modes[(std::size_t) random.range(0.f, 4.999f)];
+                auto seconds = random.range(2.f, 5.f);
+                rig.setMode(mode, seconds);
+            }
 
             if (i % framesIn(1.9f) == 0)
             {

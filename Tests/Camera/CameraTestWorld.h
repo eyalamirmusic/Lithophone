@@ -133,7 +133,10 @@ private:
     void choose()
     {
         untilChoice = random.range(0.3f, 3.f);
-        goal = fromAzimuth(random.range(0.f, twoPi), random.range(1.f, 23.f));
+        // One by one, as arguments may be evaluated in any order.
+        auto azimuth = random.range(0.f, twoPi);
+        auto radius = random.range(1.f, 23.f);
+        goal = fromAzimuth(azimuth, radius);
         speed = random.range(0.f, 1.f) < 0.2f ? 0.f : random.range(2.f, 4.8f);
 
         auto steers = random.range(0.f, 1.f) < 0.6f;
