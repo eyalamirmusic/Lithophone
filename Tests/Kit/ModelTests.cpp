@@ -40,7 +40,8 @@ Model makePart()
 auto tAppend = test("Model/appendRemapsEveryIndex") = []
 {
     auto whole = makePart();
-    auto offsets = appendModel(whole, makePart());
+    // Qualified: EACPModels has an appendModel(Model&, Model) of its own.
+    auto offsets = Litho::Kit::appendModel(whole, makePart());
 
     check(offsets.nodes == 2 && offsets.meshes == 1 && offsets.materials == 1);
     check(whole.nodes.size() == 4 && whole.images.size() == 2);
