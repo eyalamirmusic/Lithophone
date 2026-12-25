@@ -137,11 +137,13 @@ public:
         if (random.chance(0.008f) && withStrikes && sinceStrike > 54)
         {
             sinceStrike = 0;
+            // One by one, as operands may be evaluated in any order.
+            auto aside = random.spread(1.8f);
+            auto ahead = random.range(0.3f, 1.5f);
+            auto height = random.range(0.2f, 1.2f);
             pip.animator.startStrike(
                 pip.input.position
-                + forwardOf(pip.animator.facingYaw() + random.spread(1.8f))
-                      * random.range(0.3f, 1.5f)
-                + up * random.range(0.2f, 1.2f));
+                + forwardOf(pip.animator.facingYaw() + aside) * ahead + up * height);
         }
 
         if (random.chance(0.002f))
