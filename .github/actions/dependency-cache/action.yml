@@ -1,0 +1,47 @@
+name: Dependency cache
+description: >
+  Points CPM at a source cache in .cpm and keeps that folder in the Actions
+  cache.
+
+inputs:
+  name:
+    description: Names the cache in its key; the jobs that give the same one share it.
+    required: true
+  repos:
+    description: >
+      The eyalamirmusic repositories the job's build fetches from main,
+      separated by spaces.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Windows gets the path with forward slashes, which CMake takes as it is.
+    - name: Point CPM at its source cache
+      shell: bash
+      run: |
+        dir="$GITHUB_WORKSPACE/.cpm"
+        if [ "$RUNNER_OS" = Windows ]; then dir=$(cygpath -m "$dir"); fi
+        echo "CPM_SOURCE_CACHE=$dir" >> "$GITHUB_ENV"
+
+    # NanoTest, and some of what the pinned libraries fetch themselves, follow
+    # main, and CPM never refetches a cached branch, so the key carries the
+    # commits those branches are at.
+    - name: CPM cache key
+      id: cpm
+      shell: bash
+      env:
+        REPOS: ${{ inputs.repos }}
+      run: |
+        commits=""
+        for repo in $REPOS; do
+          commit=$(git ls-remote "https://github.com/eyalamirmusic/$repo" main | cut -c1-8)
+          commits="$commits-$commit"
+        done
+        echo "key=${commits#-}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache the fetched dependencies
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cpm
+        key: cpm-${{ inputs.name }}-${{ hashFiles('CMake/Find*.cmake') }}-${{ steps.cpm.outputs.key }}

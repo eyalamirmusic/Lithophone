@@ -167,7 +167,7 @@ void Player::letRocksSettle()
     readPoses();
     startingRocks = currentRocks;
 
-    for (auto index = 0uz; index < setup.rocks.size(); ++index)
+    for (auto index = std::size_t {0}; index < setup.rocks.size(); ++index)
         setup.rocks[index].pose = startingRocks[index];
 }
 
@@ -248,7 +248,7 @@ void Player::readPoses()
         currentRocks.push_back({pose.position, pose.rotation});
     }
 
-    for (auto index = 0uz; index < chimeBodies.size(); ++index)
+    for (auto index = std::size_t {0}; index < chimeBodies.size(); ++index)
         currentChimes.push_back(
             {setup.chimes[index].anchor, world->pose(chimeBodies[index]).rotation});
 }

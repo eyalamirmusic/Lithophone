@@ -184,14 +184,19 @@ Nobody has yet tried the following, so check these first:
 
 ## Continuous integration
 
-`.github/workflows/build.yml` runs on every pull request and every push to `main`:
+`.github/workflows/build.yml` runs on every pull request, every push to `main` and every
+night at 03:00 UTC:
 
-- **macOS** builds everything in Release and runs all the test suites.
+- **macOS** builds everything in Release for both arm64 and x86_64 and runs all the
+  test suites.
+- **Linux** (GCC and Clang) and **Windows** (MSVC and Clang, each on x64 and ARM64) try
+  the same build and tests. The game was not written on either, so these lanes are there
+  to find what breaks. They do not hold back the deployment.
 - **Web Emscripten** builds the game for browsers with the `web` preset and keeps the
   page as the `lithophone-web` artifact of the run. It does not open the page yet.
-- **Deploy to GitHub Pages** runs on pushes to `main` alone, once both builds pass, and
-  publishes that page. It needs Pages switched on for the repository, with GitHub Actions
-  as its source.
+- **Deploy to GitHub Pages** runs on pushes to `main` alone, once the macOS and web
+  builds pass, and publishes that page. It needs Pages switched on for the repository,
+  with GitHub Actions as its source.
 
 ## License
 

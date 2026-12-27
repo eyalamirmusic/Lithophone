@@ -7,6 +7,7 @@
 #include <eacp/Core/Utils/Format.h>
 
 #include <algorithm>
+#include <cstddef>
 
 namespace Litho
 {
@@ -106,7 +107,7 @@ void PhysicsReport::print(const Physics::World& world,
     auto moved = 0.f;
     auto inPool = 0;
 
-    for (auto index = 0uz; index < rocksNow.size(); ++index)
+    for (auto index = std::size_t {0}; index < rocksNow.size(); ++index)
     {
         const auto& now = rocksNow[index].position;
         auto away = distance(now, rocksAtStart[index].position);

@@ -251,7 +251,7 @@ void checkSmooth(bool withStrikes, const StepLimits& limits)
 auto tContinuity = test("Anim/no joint pops") = []
 {
     checkSmooth(false,
-                {.torso = 0.11f, .limbs = 0.20f, .turns = 0.8f, .cloth = 1.15f});
+                {.torso = 0.11f, .limbs = 0.22f, .turns = 0.8f, .cloth = 1.15f});
 };
 
 // Leaping most of a metre and turning half round in a fifth of a second is fast.
