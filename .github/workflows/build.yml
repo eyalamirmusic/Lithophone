@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
 
 permissions:
   contents: read
@@ -13,51 +15,55 @@ permissions:
 # own dependency output names instead of running the preprocessor a second time.
 # eacp's and MakeASound's CI run the same way.
 env:
-  CPM_SOURCE_CACHE: ${{ github.workspace }}/.cpm
   CCACHE_DEPEND: '1'
 
 # A new push cancels the build jobs it supersedes. Concurrency is set per job so
-# that it never cancels a deployment halfway.
+# that it never cancels a deployment halfway. The nightly run has groups of its
+# own, so it and a push to main never cancel each other.
 jobs:
   macos:
-    name: macOS
+    name: macOS Universal
     runs-on: macos-latest
     concurrency:
-      group: ${{ github.workflow }}-macos-${{ github.ref }}
+      group: ${{ github.workflow }}-macos-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
       cancel-in-progress: true
+    # actions: write lets a push to main delete the lane's older caches.
+    permissions:
+      contents: read
+      actions: write
+    env:
+      EACP_HEADLESS: '1'
 
     steps:
       - uses: actions/checkout@v6
 
-      # NanoTest, and some of what the pinned libraries fetch themselves, follow
-      # main, and CPM never refetches a cached branch, so the key carries the
-      # commits those branches are at.
-      - name: CPM cache key
-        id: cpm
-        shell: bash
-        run: |
-          commits=""
-          for repo in NanoTest Miro ESIMD cpp_data_structures ResEmbed; do
-            commit=$(git ls-remote "https://github.com/eyalamirmusic/$repo" main | cut -c1-8)
-            commits="$commits-$commit"
-          done
-          echo "key=${commits#-}" >> "$GITHUB_OUTPUT"
-
       - name: Cache the fetched dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/dependency-cache
         with:
-          path: .cpm
-          key: cpm-macOS-${{ hashFiles('CMake/Find*.cmake') }}-${{ steps.cpm.outputs.key }}
+          name: macOS
+          repos: NanoTest Miro ESIMD cpp_data_structures ResEmbed
 
-      # Every run saves, pull requests too: two lanes stay far inside the
-      # repository's 10 GB, and the eviction keeps each cache to what its build
-      # touched.
+      # Every lane restores its cache, and only a push to main saves one: an
+      # entry per lane from every pull request and nightly run would push main's
+      # own out of the repository's 10 GB. The eviction keeps each cache to what
+      # its build touched.
       - name: Set up the compiler cache
         uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
         with:
-          key: macos
+          key: macos-universal
           max-size: 1G
           evict-old-files: job
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      # Each push to main saves a new entry and nothing else removes the old
+      # ones. This run's is saved when the job ends, so keeping the newest one
+      # here leaves two per lane. A failed prune never fails the lane.
+      - name: Prune this lane's older compiler caches
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: ./.github/actions/prune-compiler-caches
+        with:
+          key: macos-universal
 
       - name: Show the tools
         run: |
@@ -66,12 +72,172 @@ jobs:
           cmake --version
           ninja --version
 
+      # Both architectures in one build, as eacp's macOS lane does. The runner
+      # is arm64, so the tests run that half; the x86_64 half is only compiled.
+      - name: Configure
+        run: >
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: >
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -j 4 --timeout 300
+
+  # The same build and tests on Linux and Windows, on the runners and with the
+  # compilers eacp's CI uses. The deployment does not wait for these lanes.
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux GCC
+            os: ubuntu-latest
+            cache-key: linux-gcc
+            cmake-flags: '-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++'
+          - name: Linux Clang
+            os: ubuntu-latest
+            cache-key: linux-clang
+            cmake-flags: '-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++'
+          # A Windows build compiles its shaders to DXBC and DXIL by default.
+          # DXBC takes about ten times as long, so three of the lanes compile
+          # DXIL alone and the last keeps the default, as eacpmodels' CI does.
+          - name: Windows MSVC
+            os: windows-latest
+            cache-key: windows-msvc-x64
+            msvc-arch: x64
+            cmake-flags: '-DEACP_PRECOMPILE_SHADER_BACKENDS=dxil'
+          - name: Windows Clang
+            os: windows-latest
+            cache-key: windows-clang-x64
+            msvc-arch: x64
+            clang-cl: x64
+            cmake-flags: '-DEACP_PRECOMPILE_SHADER_BACKENDS=dxil'
+          - name: Windows MSVC ARM64
+            os: windows-11-arm
+            cache-key: windows-msvc-arm64
+            msvc-arch: arm64
+            cmake-flags: '-DEACP_PRECOMPILE_SHADER_BACKENDS=dxil'
+          - name: Windows Clang ARM64
+            os: windows-11-arm
+            cache-key: windows-clang-arm64
+            msvc-arch: arm64
+            clang-cl: ARM64
+            cmake-flags: ''
+
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    # The lane is in the group, or the lanes of one run would cancel each other.
+    concurrency:
+      group: ${{ github.workflow }}-${{ matrix.cache-key }}-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      actions: write
+    env:
+      EACP_HEADLESS: '1'
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Cache the fetched dependencies
+        uses: ./.github/actions/dependency-cache
+        with:
+          name: ${{ runner.os }}
+          repos: NanoTest Miro ESIMD cpp_data_structures ResEmbed
+
+      # The ccache action's binary install unpacks ccache's zip with `unzip`
+      # through Git's sh, and Git for Windows 2.56.1, on the newer Windows
+      # images, no longer ships one (hendrikmuhs/ccache-action#487). Where it
+      # is missing, a stand-in of that name runs Windows' own bsdtar, which
+      # reads zips; the action calls it as `unzip <zip> -d <dir>`.
+      - name: Provide unzip for the compiler cache install
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if command -v unzip; then exit 0; fi
+          shim="$(cygpath -u "$RUNNER_TEMP")/unzip-shim"
+          mkdir -p "$shim"
+          # shellcheck disable=SC2016
+          printf '#!/bin/sh\nexec /c/Windows/System32/tar.exe -xf "$1" -C "$3"\n' \
+            > "$shim/unzip"
+          chmod +x "$shim/unzip"
+          cygpath -w "$shim" >> "$GITHUB_PATH"
+
+      # Saved and pruned as on the macOS lane. The Windows x64 image carries
+      # Strawberry Perl's old ccache on PATH, which the default detection would
+      # take, so the Windows lanes install ccache's own current release.
+      - name: Set up the compiler cache
+        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
+        with:
+          key: ${{ matrix.cache-key }}
+          max-size: 1G
+          evict-old-files: job
+          install: ${{ runner.os == 'Windows' && 'binary' || 'detect' }}
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      - name: Prune this lane's older compiler caches
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: ./.github/actions/prune-compiler-caches
+        with:
+          key: ${{ matrix.cache-key }}
+
+      # The list eacp's own Linux lanes install, kept whole so the two are easy
+      # to compare, and libasound2-dev for MakeASound. eacp removes
+      # xdg-desktop-portal again because its windows wait on it; no window
+      # opens here.
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libcurl4-openssl-dev clang \
+            libwayland-dev wayland-protocols libwayland-bin libxkbcommon-dev \
+            libdecor-0-dev pkg-config \
+            libxcb1-dev libxcb-xkb-dev libxkbcommon-x11-dev \
+            libxcb-randr0-dev libxcb-xfixes0-dev libxcb-cursor-dev \
+            libxcb-icccm4-dev libxcb-xinput-dev libxcb-xtest0-dev \
+            libfreetype-dev libharfbuzz-dev libfontconfig-dev \
+            fonts-dejavu-core fonts-dejavu-extra fonts-noto-color-emoji \
+            fonts-droid-fallback libwebkit2gtk-4.1-dev \
+            libasound2-dev
+
+      - name: Set up MSVC environment
+        if: runner.os == 'Windows'
+        uses: egor-tensin/vs-shell@54e4148eac794e4580591c2e0b7750f14b7891fc # v2
+        with:
+          arch: ${{ matrix.msvc-arch }}
+
+      # The clang-cl that ships inside Visual Studio, not whichever one is first
+      # on PATH: an MSVC STL newer than the image's standalone LLVM refuses to
+      # compile (STL1000). CMake takes CC and CXX as the compilers on a first
+      # configure.
+      - name: Use Visual Studio's clang-cl
+        if: matrix.clang-cl
+        shell: pwsh
+        run: |
+          $clang = "$env:VCINSTALLDIR\Tools\Llvm\${{ matrix.clang-cl }}\bin\clang-cl.exe"
+          if (-not (Test-Path $clang)) { throw "No clang-cl at $clang" }
+          & $clang --version
+          "CC=$clang" >> $env:GITHUB_ENV
+          "CXX=$clang" >> $env:GITHUB_ENV
+
+      # No target uses C++20 modules, so the scan for them is off. eacp's CI
+      # also embeds the debug info on Windows, for ccache's sake; a Release
+      # build has none.
       - name: Configure
         run: >
           cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release
           -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON
+          -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
           -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
+          ${{ matrix.cmake-flags }}
 
       - name: Build
         run: cmake --build build
@@ -89,8 +255,11 @@ jobs:
     name: Web Emscripten
     runs-on: ubuntu-latest
     concurrency:
-      group: ${{ github.workflow }}-web-${{ github.ref }}
+      group: ${{ github.workflow }}-web-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
       cancel-in-progress: true
+    permissions:
+      contents: read
+      actions: write
     env:
       CCACHE_COMPILERCHECK: string:emscripten-7.0.0
       EMSCRIPTEN_VERSION: 7.0.0
@@ -98,22 +267,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: CPM cache key
-        id: cpm
-        shell: bash
-        run: |
-          commits=""
-          for repo in Miro ESIMD cpp_data_structures ResEmbed; do
-            commit=$(git ls-remote "https://github.com/eyalamirmusic/$repo" main | cut -c1-8)
-            commits="$commits-$commit"
-          done
-          echo "key=${commits#-}" >> "$GITHUB_OUTPUT"
-
       - name: Cache the fetched dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/dependency-cache
         with:
-          path: .cpm
-          key: cpm-Web-${{ hashFiles('CMake/Find*.cmake') }}-${{ steps.cpm.outputs.key }}
+          name: Web
+          repos: Miro ESIMD cpp_data_structures ResEmbed
 
       # em++ is a script emsdk writes afresh on every run, so ccache's default
       # compiler check, its modification time, would miss every object;
@@ -124,6 +282,14 @@ jobs:
           key: web-emscripten
           max-size: 1G
           evict-old-files: job
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      - name: Prune this lane's older compiler caches
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: ./.github/actions/prune-compiler-caches
+        with:
+          key: web-emscripten
 
       - name: Set up node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
