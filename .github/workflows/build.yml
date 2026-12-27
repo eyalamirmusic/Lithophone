@@ -82,8 +82,9 @@ jobs:
           -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
 
+      # -k 0 keeps going after an error, so one run shows every one.
       - name: Build
-        run: cmake --build build
+        run: cmake --build build -- -k 0
 
       - name: Test
         run: >
@@ -239,8 +240,9 @@ jobs:
           -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           ${{ matrix.cmake-flags }}
 
+      # -k 0 keeps going after an error, so one run shows every one.
       - name: Build
-        run: cmake --build build
+        run: cmake --build build -- -k 0
 
       - name: Test
         run: >
